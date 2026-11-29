@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import '../../models/calculation.dart';
+import '../../services/firestore_service.dart';
 
 const Color detailGreen = Color(0xFF176744);
 const Color detailMint = Color(0xFFF3FFF0);
 const Color detailCardColor = Color(0xFFC9DFCD);
 const Color detailBlue = Color(0xFF7B8BD8);
 
-class NutrientDetailsPage extends StatelessWidget {
+class NutrientDetailsPage extends StatefulWidget {
   final TdeeCalculationResult result;
 
   const NutrientDetailsPage({
@@ -14,6 +15,246 @@ class NutrientDetailsPage extends StatelessWidget {
     required this.result,
   });
 
+  @override
+  State<NutrientDetailsPage> createState() =>
+      _NutrientDetailsPageState();
+}
+
+class _NutrientDetailsPageState extends State<NutrientDetailsPage> {
+  final FirestoreService firestoreService = FirestoreService();
+
+  List<Map<String, dynamic>> dailyFoods = [];
+
+  bool isTrackingLoading = false;
+  String? trackingError;
+
+  @override
+  void initState() {
+    super.initState();
+    loadDailyTracking();
+  }
+
+  Future<void> loadDailyTracking() async {
+    setState(() {
+      isTrackingLoading = true;
+      trackingError = null;
+    });
+
+    try {
+      final foods = await firestoreService.getDailyFoodTracking();
+
+      if (!mounted) return;
+
+      setState(() {
+        dailyFoods = foods;
+        isTrackingLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isTrackingLoading = false;
+        trackingError = e.toString();
+      });
+    }
+  }
+
+  Widget buildFoodHistory() {
+    if (isTrackingLoading) {
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
+    }
+
+    if (trackingError != null) {
+      return Text(
+        'Unable to load food history: $trackingError',
+        style: const TextStyle(color: Colors.red),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ...['Breakfast', 'Lunch', 'Dinner', 'Snack'].map((category) {
+          final categoryFoods = dailyFoods
+              .where((food) => food['mealType'] == category)
+              .toList();
+
+          return Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: detailGreen),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  category,
+                  style: const TextStyle(
+                    color: detailGreen,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                if (categoryFoods.isEmpty)
+                  const Text(
+                    'No food recorded.',
+                    style: TextStyle(
+                      color: Colors.grey,
+                      fontSize: 12,
+                    ),
+                  )
+                else
+                  ...categoryFoods.map((food) {
+                    final serving =
+                        (food['servingSize'] as num).toDouble();
+
+                    final calories =
+                        (food['calories'] as num).toDouble();
+
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  food['foodName'] ?? 'Unknown Food',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                Text(
+                                  '${serving.toStringAsFixed(1)} serving(s)',
+                                  style: const TextStyle(
+                                    color: Colors.black54,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            '${calories.toStringAsFixed(1)} kcal',
+                            style: const TextStyle(
+                              color: detailGreen,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  // Calculate total nutrients consumed today
+  Map<String, double> get dailyNutritionTotals {
+    double calories = 0;
+    double carbs = 0;
+    double protein = 0;
+    double fat = 0;
+
+    for (final food in dailyFoods) {
+      calories += (food['calories'] as num? ?? 0).toDouble();
+      carbs += (food['carbs'] as num? ?? 0).toDouble();
+      protein += (food['protein'] as num? ?? 0).toDouble();
+      fat += (food['fat'] as num? ?? 0).toDouble();
+    }
+
+    return {
+      'calories': calories,
+      'carbs': carbs,
+      'protein': protein,
+      'fat': fat,
+    };
+  }
+
+  Widget nutritionProgress({
+    required String title,
+    required double consumed,
+    required double target,
+    required String unit,
+    required Color color,
+  }) {
+    final progress = target > 0
+        ? (consumed / target).clamp(0.0, 1.0)
+        : 0.0;
+
+    final remaining = target - consumed;
+    final isOver = consumed > target;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: detailGreen),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              color: detailGreen,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${consumed.toStringAsFixed(1)} / ${target.toStringAsFixed(1)} $unit',
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 15,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 9,
+              backgroundColor: detailMint,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                isOver ? Colors.red : color,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            remaining >= 0
+                ? '${remaining.toStringAsFixed(1)} $unit remaining'
+                : '${remaining.abs().toStringAsFixed(1)} $unit above target',
+            style: TextStyle(
+              fontSize: 11,
+              color: isOver ? Colors.red : Colors.black54,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  
   String formatNumber(double value) {
     return value.round().toString();
   }
@@ -146,7 +387,7 @@ class NutrientDetailsPage extends StatelessWidget {
 
             detailCard(
               title: 'Basal Metabolic Rate (BMR)',
-              value: formatNumber(result.bmr),
+              value: formatNumber(widget.result.bmr),
               unit: 'kcal/day',
               icon: Icons.monitor_heart_outlined,
             ),
@@ -154,7 +395,7 @@ class NutrientDetailsPage extends StatelessWidget {
 
             detailCard(
               title: 'Total Daily Energy Expenditure',
-              value: formatNumber(result.tdee),
+              value: formatNumber(widget.result.tdee),
               unit: 'kcal/day',
               icon: Icons.local_fire_department_outlined,
             ),
@@ -162,56 +403,14 @@ class NutrientDetailsPage extends StatelessWidget {
 
             detailCard(
               title: 'Body Mass Index (BMI)',
-              value: result.bmi.toStringAsFixed(1),
+              value: widget.result.bmi.toStringAsFixed(1),
               unit: 'kg/m²',
               icon: Icons.monitor_weight_outlined,
             ),
 
             const SizedBox(height: 24),
 
-            const Text(
-              'Daily Macronutrient Targets',
-              style: TextStyle(
-                color: detailGreen,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Your estimated daily macronutrient requirements.',
-              style: TextStyle(
-                color: Colors.black54,
-                fontSize: 11,
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            nutrientRow(
-              name: 'Carbohydrates',
-              amount: result.carbs,
-              description: 'Energy from carbohydrates',
-              color: const Color(0xFF83B65D),
-            ),
-            const SizedBox(height: 10),
-
-            nutrientRow(
-              name: 'Protein',
-              amount: result.protein,
-              description: 'Supports body tissue maintenance',
-              color: const Color(0xFF4C9CE8),
-            ),
-            const SizedBox(height: 10),
-
-            nutrientRow(
-              name: 'Fat',
-              amount: result.fat,
-              description: 'Provides energy and supports body functions',
-              color: detailBlue,
-            ),
-
-            const SizedBox(height: 20),
-
+            // Nutrition note
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -227,6 +426,94 @@ class NutrientDetailsPage extends StatelessWidget {
                 ),
               ),
             ),
+
+            const SizedBox(height: 24),
+
+            // Daily Nutrition Summary
+            const Text(
+              'Daily Nutrition Summary',
+              style: TextStyle(
+                color: detailGreen,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 6),
+
+            const Text(
+              'Your food intake compared to your daily nutrition targets.',
+              style: TextStyle(
+                color: Colors.black54,
+                fontSize: 11,
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            if (isTrackingLoading)
+              const Center(
+                child: CircularProgressIndicator(),
+              )
+            else if (trackingError != null)
+              Text(
+                'Unable to load tracking: $trackingError',
+                style: const TextStyle(color: Colors.red),
+              )
+            else ...[
+              nutritionProgress(
+                title: 'Calories',
+                consumed: dailyNutritionTotals['calories']!,
+                target: widget.result.tdee,
+                unit: 'kcal',
+                color: const Color.fromARGB(255, 145, 89, 177),
+              ),
+
+              const SizedBox(height: 10),
+
+              nutritionProgress(
+                title: 'Carbohydrates',
+                consumed: dailyNutritionTotals['carbs']!,
+                target: widget.result.carbs,
+                unit: 'g',
+                color: const Color.fromARGB(255, 206, 103, 149),
+              ),
+
+              const SizedBox(height: 10),
+
+              nutritionProgress(
+                title: 'Protein',
+                consumed: dailyNutritionTotals['protein']!,
+                target: widget.result.protein,
+                unit: 'g',
+                color: const Color.fromARGB(255, 156, 58, 101),
+              ),
+
+              const SizedBox(height: 10),
+
+              nutritionProgress(
+                title: 'Fat',
+                consumed: dailyNutritionTotals['fat']!,
+                target: widget.result.fat,
+                unit: 'g',
+                color: const Color.fromARGB(255, 142, 10, 124),
+              ),
+
+              const SizedBox(height: 20),
+
+              const Text(
+                'Food Consumption History',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: detailGreen,
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              buildFoodHistory(),
+            ],
           ],
         ),
       ),

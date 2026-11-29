@@ -27,6 +27,11 @@ class _HomePageState extends State<HomePage> {
   int selectedTab = 0;
   TdeeCalculationResult? latestResult;
 
+  final FirestoreService firestoreService = FirestoreService();
+
+  List<Map<String, dynamic>> dailyFoods = [];
+  bool isTrackingLoading = false;
+
   final List<TdeeCalculationResult> savedHistory = [];
   final Set<DateTime> loggedDates = {};
 
@@ -34,6 +39,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     loadLatestCalculation();
+    loadDailyTracking();
   }
 
   Future<void> loadLatestCalculation() async {
@@ -49,6 +55,70 @@ class _HomePageState extends State<HomePage> {
     } catch (e) {
       debugPrint('Error loading latest calculation: $e');
     }
+  }
+
+  Future<void> loadDailyTracking() async {
+    setState(() {
+      isTrackingLoading = true;
+    });
+
+    try {
+      final foods = await firestoreService.getDailyFoodTracking();
+
+      if (!mounted) return;
+
+      setState(() {
+        dailyFoods = foods;
+        isTrackingLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isTrackingLoading = false;
+      });
+
+      debugPrint('Daily Tracking Error: $e');
+    }
+  }
+
+  Map<String, double> get dailyNutritionTotals {
+    double calories = 0;
+    double carbs = 0;
+    double protein = 0;
+    double fat = 0;
+
+    for (final food in dailyFoods) {
+      calories += (food['calories'] as num? ?? 0).toDouble();
+      carbs += (food['carbs'] as num? ?? 0).toDouble();
+      protein += (food['protein'] as num? ?? 0).toDouble();
+      fat += (food['fat'] as num? ?? 0).toDouble();
+    }
+
+    return {
+      'calories': calories,
+      'carbs': carbs,
+      'protein': protein,
+      'fat': fat,
+    };
+  }
+
+  double get remainingCalories {
+    if (latestResult == null) return 0;
+
+    final remaining =
+        latestResult!.tdee - dailyNutritionTotals['calories']!;
+
+    return remaining > 0 ? remaining : 0;
+  }
+
+  double get calorieProgress {
+    if (latestResult == null || latestResult!.tdee <= 0) {
+      return 0;
+    }
+
+    return (dailyNutritionTotals['calories']! / latestResult!.tdee)
+        .clamp(0.0, 1.0);
   }
 
   final List<String> days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -127,10 +197,12 @@ class _HomePageState extends State<HomePage> {
             result: latestResult,
           ),
         ),
-      ).then((_) {
-        if (mounted) {
-          setState(() => selectedTab = 0);
-        }
+      ).then((_) async {
+        if (!mounted) return;
+
+        await loadDailyTracking();
+
+        setState(() => selectedTab = 0);
       });
       return;
     }
@@ -333,73 +405,89 @@ class _HomePageState extends State<HomePage> {
 
                         const SizedBox(height: 12),
 
-                        // Calories ring
+                        // Calories donut chart
                         Row(
                           children: [
                             Expanded(
                               flex: 5,
                               child: Center(
-                                child: Container(
+                                child: SizedBox(
                                   width: 104,
                                   height: 104,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.redAccent,
-                                      width: 1.2,
-                                    ),
-                                  ),
-                                  child: Container(
-                                    margin: const EdgeInsets.all(9),
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: Colors.redAccent,
-                                        width: 0.8,
-                                      ),
-                                    ),
-                                    child: Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Text(
-                                          latestResult == null
-                                              ? '0'
-                                              : latestResult!.tdee.round().toString(),
-                                          style: const TextStyle(
-                                            fontSize: 20,
-                                            fontWeight: FontWeight.bold,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      SizedBox(
+                                        width: 104,
+                                        height: 104,
+                                        child: CircularProgressIndicator(
+                                          value: 1,
+                                          strokeWidth: 8,
+                                          backgroundColor: Colors.transparent,
+                                          valueColor: const AlwaysStoppedAnimation<Color>(
+                                            Colors.white,
                                           ),
                                         ),
-                                        const Text(
-                                          'kcal left',
-                                          style: TextStyle(fontSize: 10),
+                                      ),
+                                      SizedBox(
+                                        width: 104,
+                                        height: 104,
+                                        child: CircularProgressIndicator(
+                                          value: calorieProgress,
+                                          strokeWidth: 8,
+                                          strokeCap: StrokeCap.round,
+                                          backgroundColor: Colors.transparent,
+                                          valueColor: AlwaysStoppedAnimation<Color>(
+                                            dailyNutritionTotals['calories']! > (latestResult?.tdee ?? 0)
+                                                ? Colors.red
+                                                : const Color.fromARGB(255, 145, 89, 177),
+                                          ),
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                      Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            latestResult == null
+                                                ? '0'
+                                                : remainingCalories.round().toString(),
+                                            style: const TextStyle(
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          const Text(
+                                            'kcal left',
+                                            style: TextStyle(fontSize: 10),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
                             ),
+
                             Expanded(
                               flex: 6,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
+                                  const Text(
                                     'Calories',
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 11,
                                     ),
                                   ),
-                                  SizedBox(height: 5),
+                                  const SizedBox(height: 5),
                                   Text(
                                     latestResult == null
-                                        ? '0 kcal/day'
-                                        : '${latestResult!.tdee.round()} kcal/day',
+                                        ? '0 / 0 kcal/day'
+                                        : '${dailyNutritionTotals['calories']!.round()} / '
+                                          '${latestResult!.tdee.round()} kcal/day',
                                     style: const TextStyle(
-                                      color: diaGreen,
+                                      color: Color.fromARGB(255, 0, 0, 0),
                                       fontSize: 12,
                                     ),
                                   ),
@@ -414,45 +502,61 @@ class _HomePageState extends State<HomePage> {
                         _NutrientBar(
                           label: 'Carbs',
                           amount: latestResult == null
-                              ? '0 g'
-                              : '${latestResult!.carbs.round()} g',
-                          color: const Color(0xFF83B65D),
-                          progress: 0,
+                              ? '0 / 0 g'
+                              : '${dailyNutritionTotals['carbs']!.round()} / ${latestResult!.carbs.round()} g',
+                          color: dailyNutritionTotals['carbs']! > (latestResult?.carbs ?? 0)
+                              ? Colors.red
+                              : const Color.fromARGB(255, 206, 103, 149),
+                          progress: latestResult == null || latestResult!.carbs <= 0
+                              ? 0
+                              : dailyNutritionTotals['carbs']! / latestResult!.carbs,
                         ),
                         const SizedBox(height: 12),
                         _NutrientBar(
                           label: 'Protein',
                           amount: latestResult == null
-                              ? '0 g'
-                              : '${latestResult!.protein.round()} g',
-                          color: const Color(0xFF4C9CE8),
-                          progress: 0,
+                              ? '0 / 0 g'
+                              : '${dailyNutritionTotals['protein']!.round()} / ${latestResult!.protein.round()} g',
+                          color: dailyNutritionTotals['protein']! > (latestResult?.protein ?? 0)
+                              ? Colors.red
+                              : const Color.fromARGB(255, 156, 58, 101),
+                          progress: latestResult == null || latestResult!.protein <= 0
+                              ? 0
+                              : dailyNutritionTotals['protein']! / latestResult!.protein,
                         ),
                         const SizedBox(height: 12),
                         _NutrientBar(
                           label: 'Fat',
                           amount: latestResult == null
-                              ? '0 g'
-                              : '${latestResult!.fat.round()} g',
-                          color: Colors.white,
-                          progress: 0,
+                              ? '0 / 0 g'
+                              : '${dailyNutritionTotals['fat']!.round()} / ${latestResult!.fat.round()} g',
+                          color: dailyNutritionTotals['fat']! > (latestResult?.fat ?? 0)
+                              ? Colors.red
+                              : Color.fromARGB(255, 142, 10, 124),
+                          progress: latestResult == null || latestResult!.fat <= 0
+                              ? 0
+                              : dailyNutritionTotals['fat']! / latestResult!.fat,
                         ),
 
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton(
                             onPressed: latestResult == null
-                                ? null
-                                : () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => NutrientDetailsPage(
-                                          result: latestResult!,
-                                        ),
+                              ? null
+                              : () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => NutrientDetailsPage(
+                                        result: latestResult!,
                                       ),
-                                    );
-                                  },
+                                    ),
+                                  ).then((_) async {
+                                    if (!mounted) return;
+
+                                    await loadDailyTracking();
+                                  });
+                                },
                             child: const Text(
                               '> See all details',
                               style: TextStyle(

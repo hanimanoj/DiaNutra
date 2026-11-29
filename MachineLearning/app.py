@@ -24,8 +24,7 @@ scaler_meal = joblib.load(MODEL_DIR / "scaler_meal.pkl")
 
 # Load Food Dataset
 food_df = pd.read_excel(
-    DATA_DIR / "Dianutra_Food_Database.xlsx",
-    sheet_name="Modified"
+    DATA_DIR / "Dianutra_Food_Database.xlsx"
 )
 
 # Apply original food filtering
@@ -57,8 +56,7 @@ print(food_knn["Food Name"].tolist())
 
 # Load Meal Dataset
 meal_df = pd.read_excel(
-    DATA_DIR / "DiaNutra_Complete_Meals.xlsx",
-    sheet_name="DiaNutra_Complete_Meals"
+    DATA_DIR / "DiaNutra_Complete_Meals.xlsx"
 )
 
 # Select original meal features

@@ -204,7 +204,6 @@ class FirestoreService {
     }).toList();
   }
 
-
   // Remove food from daily tracking
   Future<void> removeFoodFromDailyTracking({
     required String foodId,
@@ -252,4 +251,54 @@ class FirestoreService {
       'fat': totalFat,
     };
   }
+
+  // Update serving quantity in daily tracking
+  Future<void> updateFoodServing({
+    required String trackingId,
+    required String foodName,
+    required String mealType,
+    required String recommendationType,
+    required double servingSize,
+    required double caloriesPerServing,
+    required double carbsPerServing,
+    required double proteinPerServing,
+    required double fatPerServing,
+  }) async {
+    final uid = currentUserId;
+
+    if (uid == null) {
+      throw Exception('User is not logged in.');
+    }
+
+    final now = DateTime.now();
+    final dateId =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+
+    final foodRef = _db
+        .collection('users')
+        .doc(uid)
+        .collection('daily_tracking')
+        .doc(dateId)
+        .collection('foods')
+        .doc(trackingId);
+
+    if (servingSize <= 0) {
+      await foodRef.delete();
+      return;
+    }
+
+    await foodRef.set({
+      'foodName': foodName,
+      'mealType': mealType,
+      'recommendationType': recommendationType,
+      'servingSize': servingSize,
+      'calories': caloriesPerServing * servingSize,
+      'carbs': carbsPerServing * servingSize,
+      'protein': proteinPerServing * servingSize,
+      'fat': fatPerServing * servingSize,
+      'addedAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
 }

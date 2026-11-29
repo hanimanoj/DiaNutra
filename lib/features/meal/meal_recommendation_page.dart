@@ -43,6 +43,339 @@ class _MealRecommendationPageState
   List<Map<String, dynamic>> dailyFoods = [];
   bool isTrackingLoading = false;
 
+  // Generate a consistent ID for each recommendation
+  String getTrackingId({
+    required String foodName,
+    required String mealType,
+    required String recommendationType,
+  }) {
+    return Uri.encodeComponent(
+      '$recommendationType-$mealType-$foodName',
+    );
+  }
+
+  double getTrackedServing(String trackingId) {
+    final existingFood = dailyFoods.where(
+      (food) => food['id'] == trackingId,
+    );
+
+    if (existingFood.isEmpty) return 0;
+
+    return (existingFood.first['servingSize'] as num).toDouble();
+  }
+
+  Map<String, double> get dailyNutritionTotals {
+    double calories = 0;
+    double carbs = 0;
+    double protein = 0;
+    double fat = 0;
+
+    for (final food in dailyFoods) {
+      calories += (food['calories'] as num? ?? 0).toDouble();
+      carbs += (food['carbs'] as num? ?? 0).toDouble();
+      protein += (food['protein'] as num? ?? 0).toDouble();
+      fat += (food['fat'] as num? ?? 0).toDouble();
+    }
+
+    return {
+      'calories': calories,
+      'carbs': carbs,
+      'protein': protein,
+      'fat': fat,
+    };
+  }
+
+  Widget _buildDonutChart({
+    required double consumed,
+    required double target,
+    required Color color,
+    required double size,
+    required double strokeWidth,
+    required String centerText,
+  }) {
+    final progress = target > 0
+        ? (consumed / target).clamp(0.0, 1.0)
+        : 0.0;
+
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          SizedBox(
+            width: size,
+            height: size,
+            child: CircularProgressIndicator(
+              value: 1,
+              strokeWidth: strokeWidth,
+              backgroundColor: Colors.transparent,
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                Color(0xFFE5E5E5),
+              ),
+            ),
+          ),
+
+          SizedBox(
+            width: size,
+            height: size,
+            child: CircularProgressIndicator(
+              value: progress,
+              strokeWidth: strokeWidth,
+              strokeCap: StrokeCap.round,
+              backgroundColor: Colors.transparent,
+              valueColor: AlwaysStoppedAnimation<Color>(color),
+            ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.all(4),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                centerText,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: diaGreen,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDailyNutritionSummary() {
+    final result = widget.result;
+
+    if (result == null) {
+      return _buildPlaceholderCard(
+        'Daily Nutrition Summary',
+        'Please calculate your TDEE first.',
+      );
+    }
+
+    final totals = dailyNutritionTotals;
+
+    final calories = totals['calories']!;
+    final carbs = totals['carbs']!;
+    final protein = totals['protein']!;
+    final fat = totals['fat']!;
+
+    final calorieTarget = result.tdee;
+    final carbsTarget = result.carbs;
+    final proteinTarget = result.protein;
+    final fatTarget = result.fat;
+
+    String percentage(double consumed, double target) {
+      if (target <= 0) return '0%';
+      return '${(consumed / target * 100).round()}%';
+    }
+
+    String remaining(double consumed, double target) {
+      final value = target - consumed;
+
+      if (value >= 0) {
+        return '${value.round()} kcal left';
+      }
+
+      return '${value.abs().round()} kcal over';
+    }
+
+    Widget macroItem({
+      required String title,
+      required double consumed,
+      required double target,
+      required Color color,
+    }) {
+      final isOver = consumed > target;
+
+      return Row(
+        children: [
+          _buildDonutChart(
+            consumed: consumed,
+            target: target,
+            color: isOver ? Colors.red : color,
+            size: 38,
+            strokeWidth: 5,
+            centerText: percentage(consumed, target),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black,
+                  ),
+                ),
+                Text(
+                  '${consumed.round()}/${target.round()} g',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: isOver ? Colors.red : color,
+                  ),
+                ),
+                if (isOver)
+                  const Text(
+                    'Over target',
+                    style: TextStyle(
+                      fontSize: 9,
+                      color: Colors.red,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: diaCard,
+        border: Border.all(color: diaGreen),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          // Calories - Large donut chart
+          Expanded(
+            flex: 5,
+            child: Column(
+              children: [
+                _buildDonutChart(
+                  consumed: calories,
+                  target: calorieTarget,
+                  color: calories > calorieTarget
+                      ? Colors.red
+                      : const Color.fromARGB(255, 145, 89, 177),
+                  size: 100,
+                  strokeWidth: 9,
+                  centerText: remaining(
+                    calories,
+                    calorieTarget,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Calories',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                    color: Colors.black,
+                  ),
+                ),
+                Text(
+                  '${calories.round()}/${calorieTarget.round()} kcal/day',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color:  Colors.black,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(width: 12),
+
+          // Macronutrients - Three small donut charts
+          Expanded(
+            flex: 6,
+            child: Column(
+              children: [
+                macroItem(
+                  title: 'Carbs',
+                  consumed: carbs,
+                  target: carbsTarget,
+                  color: const Color.fromARGB(255, 206, 103, 149),
+                ),
+                const SizedBox(height: 12),
+                macroItem(
+                  title: 'Protein',
+                  consumed: protein,
+                  target: proteinTarget,
+                  color: const Color.fromARGB(255, 156, 58, 101),
+                ),
+                const SizedBox(height: 12),
+                macroItem(
+                  title: 'Fat',
+                  consumed: fat,
+                  target: fatTarget,
+                  color: Color.fromARGB(255, 142, 10, 124),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> changeServing({
+    required Map<String, dynamic> recommendation,
+    required String recommendationType,
+    required double change,
+  }) async {
+    final foodName = recommendationType == 'meal'
+        ? recommendation['Dish'].toString()
+        : recommendation['Food Name'].toString();
+
+    final mealType = categories[selectedCategory];
+
+    final trackingId = getTrackingId(
+      foodName: foodName,
+      mealType: mealType,
+      recommendationType: recommendationType,
+    );
+
+    final currentServing = getTrackedServing(trackingId);
+    final newServing = currentServing + change;
+
+    if (newServing < 0) return;
+
+    try {
+      await firestoreService.updateFoodServing(
+        trackingId: trackingId,
+        foodName: foodName,
+        mealType: mealType,
+        recommendationType: recommendationType,
+        servingSize: newServing,
+        caloriesPerServing:
+            (recommendation['Calories'] as num).toDouble(),
+        carbsPerServing: (
+          recommendationType == 'meal'
+              ? recommendation['Carbs'] as num
+              : recommendation['Carbohydrates']as num).toDouble(),
+        proteinPerServing:
+            (recommendation['Protein'] as num).toDouble(),
+        fatPerServing:
+            (recommendation['Fat'] as num).toDouble(),
+      );
+
+      if (!mounted) return;
+
+      await loadDailyTracking();
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to update serving: $e')),
+      );
+    }
+  }
+
+
   bool isLoading = false;
   String? errorMessage;
 
@@ -298,44 +631,9 @@ class _MealRecommendationPageState
 
               const SizedBox(height: 18),
 
-              // Daily nutrition summary
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: diaCard,
-                  border: Border.all(color: diaGreen),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Daily Nutrition Summary',
-                      style: TextStyle(
-                        color: diaGreen,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
-                    SizedBox(height: 16),
-                    Center(
-                      child: Text(
-                        'Nutrition tracking will appear here',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: diaGreen,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 22),
-
-              _buildDailyTracking(),
-
+              // Daily Nutrition Summary
+              _buildDailyNutritionSummary(),
+            
               const SizedBox(height: 22),
 
               Text(
@@ -374,128 +672,7 @@ class _MealRecommendationPageState
     );
   }
 
-  // Build Daily Tracking section
-  Widget _buildDailyTracking() {
-    if (isTrackingLoading) {
-      return const Center(
-        child: CircularProgressIndicator(),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'My Daily Tracking',
-          style: TextStyle(
-            color: diaGreen,
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-
-        const SizedBox(height: 12),
-
-        ...categories.map((category) {
-          final categoryFoods = dailyFoods
-              .where((food) => food['mealType'] == category)
-              .toList();
-
-          return Container(
-            width: double.infinity,
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border.all(color: diaGreen),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  category,
-                  style: const TextStyle(
-                    color: diaGreen,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
-                ),
-
-                const SizedBox(height: 10),
-
-                if (categoryFoods.isEmpty)
-                  const Text(
-                    'No food tracked yet.',
-                    style: TextStyle(
-                      color: Colors.grey,
-                      fontSize: 12,
-                    ),
-                  )
-                else
-                  ...categoryFoods.map((food) {
-                    final serving =
-                        (food['servingSize'] as num?)?.toDouble() ?? 1.0;
-
-                    final calories =
-                        (food['calories'] as num?)?.toDouble() ?? 0.0;
-
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: diaMint,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  food['foodName'] ?? 'Unknown Food',
-                                  style: const TextStyle(
-                                    color: diaGreen,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                  ),
-                                ),
-
-                                const SizedBox(height: 5),
-
-                                Text(
-                                  '$serving serving(s) • '
-                                  '${calories.toStringAsFixed(1)} kcal',
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          IconButton(
-                            tooltip: 'Remove item',
-                            onPressed: () {
-                              removeTrackedFood(food['id']);
-                            },
-                            icon: const Icon(
-                              Icons.delete_outline,
-                              color: Colors.red,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
-              ],
-            ),
-          );
-        }),
-      ],
-    );
-  }
+  
 
   Widget _buildMealRecommendation() {
     if (isLoading) {
@@ -522,6 +699,14 @@ class _MealRecommendationPageState
     }
 
     final meal = recommendedMeals.first;
+
+    final mealTrackingId = getTrackingId(
+      foodName: meal['Dish'].toString(),
+      mealType: categories[selectedCategory],
+      recommendationType: 'meal',
+    );
+
+    final mealServing = getTrackedServing(mealTrackingId);
 
     return Container(
       width: double.infinity,
@@ -560,29 +745,44 @@ class _MealRecommendationPageState
 
           const SizedBox(height: 12),
 
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () {
-                _confirmAddFood({
-                  'Food Name': meal['Dish'],
-                  'Calories': meal['Calories'],
-                  'Carbohydrates': meal['Carbs'],
-                  'Protein': meal['Protein'],
-                  'Fat': meal['Fat'],
-                });
-              },
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text('Add to Daily Tracking'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: diaGreen,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              IconButton(
+                onPressed: mealServing > 0
+                    ? () {
+                        changeServing(
+                          recommendation: meal,
+                          recommendationType: 'meal',
+                          change: -0.5,
+                        );
+                      }
+                    : null,
+                icon: const Icon(Icons.remove_circle_outline),
+                color: diaGreen,
+              ),
+
+              Text(
+                mealServing.toStringAsFixed(1),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: diaGreen,
                 ),
               ),
-            ),
+
+              IconButton(
+                onPressed: () {
+                  changeServing(
+                    recommendation: meal,
+                    recommendationType: 'meal',
+                    change: 0.5,
+                  );
+                },
+                icon: const Icon(Icons.add_circle_outline),
+                color: diaGreen,
+              ),
+            ],
           ),
         ],
       ),
@@ -615,6 +815,14 @@ class _MealRecommendationPageState
 
     return Column(
       children: recommendedFoods.map((food) {
+        final foodTrackingId = getTrackingId(
+          foodName: food['Food Name'].toString(),
+          mealType: categories[selectedCategory],
+          recommendationType: 'food',
+        );
+
+        final foodServing = getTrackedServing(foodTrackingId);
+
         return Container(
           width: double.infinity,
           margin: const EdgeInsets.only(bottom: 12),
@@ -674,23 +882,44 @@ class _MealRecommendationPageState
 
                     const SizedBox(height: 10),
 
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          _confirmAddFood(food);
-                        },
-                        icon: const Icon(Icons.add, size: 16),
-                        label: const Text('Add to Daily Tracking'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: diaGreen,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        IconButton(
+                          onPressed: foodServing > 0
+                              ? () {
+                                  changeServing(
+                                    recommendation: food,
+                                    recommendationType: 'food',
+                                    change: -0.5,
+                                  );
+                                }
+                              : null,
+                          icon: const Icon(Icons.remove_circle_outline),
+                          color: diaGreen,
+                        ),
+
+                        Text(
+                          foodServing.toStringAsFixed(1),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: diaGreen,
                           ),
                         ),
-                      ),
+
+                        IconButton(
+                          onPressed: () {
+                            changeServing(
+                              recommendation: food,
+                              recommendationType: 'food',
+                              change: 0.5,
+                            );
+                          },
+                          icon: const Icon(Icons.add_circle_outline),
+                          color: diaGreen,
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -700,118 +929,6 @@ class _MealRecommendationPageState
         );
       }).toList(),
     );
-  }
-
-
-  // Confirm adding food to daily tracking
-  Future<void> _confirmAddFood(Map<String, dynamic> food) async {
-    double servingSize = 1.0;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: const Text('Add to Daily Tracking'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(food['Food Name']?.toString() ?? 'Unknown Food'),
-                  const SizedBox(height: 16),
-                  const Text('Select Serving Size'),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<double>(
-                    value: servingSize,
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                    ),
-                    items: [0.5, 1.0, 1.5, 2.0].map((size) {
-                      return DropdownMenuItem<double>(
-                        value: size,
-                        child: Text('$size serving'),
-                      );
-                    }).toList(),
-                    onChanged: (value) {
-                      if (value != null) {
-                        setDialogState(() {
-                          servingSize = value;
-                        });
-                      }
-                    },
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.pop(dialogContext, false);
-                  },
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    Navigator.pop(dialogContext, true);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: diaGreen,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text('Add Food'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-
-    if (confirmed == true) {
-      await _saveFoodToTracking(food, servingSize);
-    }
-  }
-
-  // Save selected food to Firestore
-  Future<void> _saveFoodToTracking(
-    Map<String, dynamic> food,
-    double servingSize,
-  ) async {
-    try {
-      await firestoreService.addFoodToDailyTracking(
-        foodName: food['Food Name'].toString(),
-        mealType: categories[selectedCategory],
-        calories: (food['Calories'] as num).toDouble() * servingSize,
-        carbs: (food['Carbohydrates'] as num).toDouble() * servingSize,
-        protein: (food['Protein'] as num).toDouble() * servingSize,
-        fat: (food['Fat'] as num).toDouble() * servingSize,
-        servingSize: servingSize,
-      );
-
-      if (!mounted) return;
-
-      await loadDailyTracking();
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${food['Food Name']} added to Daily Tracking!',
-          ),
-          backgroundColor: diaGreen,
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to add food: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    }
   }
 
   Widget _buildPlaceholderCard(String title, String description) {
