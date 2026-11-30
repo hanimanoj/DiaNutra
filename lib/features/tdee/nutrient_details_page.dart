@@ -222,7 +222,7 @@ class _NutrientDetailsPageState extends State<NutrientDetailsPage> {
           ),
           const SizedBox(height: 8),
           Text(
-            '${consumed.toStringAsFixed(1)} / ${target.toStringAsFixed(1)} $unit',
+            '${consumed.toStringAsFixed(1)} $unit remaining',
             style: const TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 15,
@@ -332,7 +332,7 @@ class _NutrientDetailsPageState extends State<NutrientDetailsPage> {
                 ),
               ),
               Text(
-                '${amount.round()} g/day',
+                '${amount.toStringAsFixed(1)} g/day',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   color: color,

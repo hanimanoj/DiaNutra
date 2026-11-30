@@ -105,6 +105,94 @@ class FirestoreService {
     });
   }
 
+  // Save TDEE calculation for today's record
+  Future<void> saveDailyCalculation(
+    TdeeCalculationResult result,
+  ) async {
+    final uid = currentUserId;
+
+    if (uid == null) {
+      throw Exception('User is not logged in.');
+    }
+
+    final now = DateTime.now();
+
+    final dateId =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+
+    await _db
+        .collection('users')
+        .doc(uid)
+        .collection('daily_tracking')
+        .doc(dateId)
+        .set({
+      'bmr': result.bmr,
+      'tdee': result.tdee,
+      'bmi': result.bmi,
+      'carbs': result.carbs,
+      'protein': result.protein,
+      'fat': result.fat,
+      'calculatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+
+    // Reset existing food tracking for this date
+    final foodsSnapshot = await _db
+        .collection('users')
+        .doc(uid)
+        .collection('daily_tracking')
+        .doc(dateId)
+        .collection('foods')
+        .get();
+
+    final batch = _db.batch();
+
+    for (final food in foodsSnapshot.docs) {
+      batch.delete(food.reference);
+    }
+
+    await batch.commit();
+  }
+
+  // Get today's TDEE calculation
+  Future<TdeeCalculationResult?> getTodayDailyCalculation({DateTime? date}) async {
+    final uid = currentUserId;
+
+    if (uid == null) {
+      throw Exception('User is not logged in.');
+    }
+
+    final selectedDate = date ?? DateTime.now();
+
+    final dateId =
+    '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
+
+    final doc = await _db
+        .collection('users')
+        .doc(uid)
+        .collection('daily_tracking')
+        .doc(dateId)
+        .get();
+
+    if (!doc.exists || doc.data() == null) {
+      return null;
+    }
+
+    final data = doc.data()!;
+
+    if (data['tdee'] == null) {
+      return null;
+    }
+
+    return TdeeCalculationResult(
+      bmr: (data['bmr'] as num).toDouble(),
+      tdee: (data['tdee'] as num).toDouble(),
+      bmi: (data['bmi'] as num).toDouble(),
+      carbs: (data['carbs'] as num).toDouble(),
+      protein: (data['protein'] as num).toDouble(),
+      fat: (data['fat'] as num).toDouble(),
+    );
+  }
+
   Future<TdeeCalculationResult?> getLatestCalculationHistory() async {
     final uid = currentUserId;
 
@@ -145,6 +233,7 @@ class FirestoreService {
     required double protein,
     required double fat,
     required double servingSize,
+    DateTime? date,
   }) async {
     final uid = currentUserId;
 
@@ -153,9 +242,10 @@ class FirestoreService {
     }
 
     // Get today's date
-    final now = DateTime.now();
+    final selectedDate = date ?? DateTime.now();
+
     final dateId =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
 
     await _db
         .collection('users')
@@ -176,16 +266,17 @@ class FirestoreService {
   }
 
   // Get today's food tracking records
-  Future<List<Map<String, dynamic>>> getDailyFoodTracking() async {
+  Future<List<Map<String, dynamic>>> getDailyFoodTracking({DateTime? date}) async {
     final uid = currentUserId;
 
     if (uid == null) {
       throw Exception('User is not logged in.');
     }
 
-    final now = DateTime.now();
+    final selectedDate = date ?? DateTime.now();
+
     final dateId =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
 
     final snapshot = await _db
         .collection('users')
@@ -207,6 +298,7 @@ class FirestoreService {
   // Remove food from daily tracking
   Future<void> removeFoodFromDailyTracking({
     required String foodId,
+    DateTime? date,
   }) async {
     final uid = currentUserId;
 
@@ -214,9 +306,10 @@ class FirestoreService {
       throw Exception('User is not logged in.');
     }
 
-    final now = DateTime.now();
+    final selectedDate = date ?? DateTime.now();
+
     final dateId =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
 
     await _db
         .collection('users')
@@ -263,6 +356,7 @@ class FirestoreService {
     required double carbsPerServing,
     required double proteinPerServing,
     required double fatPerServing,
+    DateTime? date,
   }) async {
     final uid = currentUserId;
 
@@ -270,9 +364,10 @@ class FirestoreService {
       throw Exception('User is not logged in.');
     }
 
-    final now = DateTime.now();
+    final selectedDate = date ?? DateTime.now();
+
     final dateId =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
 
     final foodRef = _db
         .collection('users')

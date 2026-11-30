@@ -38,14 +38,14 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    loadLatestCalculation();
+    loadTodayCalculation();
     loadDailyTracking();
   }
 
-  Future<void> loadLatestCalculation() async {
+  Future<void> loadTodayCalculation() async {
     try {
       final result =
-          await FirestoreService().getLatestCalculationHistory();
+          await firestoreService.getTodayDailyCalculation();
 
       if (!mounted) return;
 
@@ -53,7 +53,7 @@ class _HomePageState extends State<HomePage> {
         latestResult = result;
       });
     } catch (e) {
-      debugPrint('Error loading latest calculation: $e');
+      debugPrint('Error loading today calculation: $e');
     }
   }
 
@@ -79,6 +79,38 @@ class _HomePageState extends State<HomePage> {
       });
 
       debugPrint('Daily Tracking Error: $e');
+    }
+  }
+
+  Future<void> loadSelectedDateData() async {
+    try {
+      setState(() {
+        isTrackingLoading = true;
+      });
+
+      final result = await firestoreService.getTodayDailyCalculation(
+        date: selectedDate,
+      );
+
+      final foods = await firestoreService.getDailyFoodTracking(
+        date: selectedDate,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        latestResult = result;
+        dailyFoods = foods;
+        isTrackingLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isTrackingLoading = false;
+      });
+
+      debugPrint('Error loading selected date data: $e');
     }
   }
 
@@ -174,15 +206,13 @@ class _HomePageState extends State<HomePage> {
 
     if (!mounted || response == null) return;
 
-    final result = response['result'] as TdeeCalculationResult;
-    final saved = response['saved'] as bool;
+    await loadTodayCalculation();
+    await loadDailyTracking();
+
+    if (!mounted) return;
 
     setState(() {
-      latestResult = result;
-
-      if (saved) {
-        savedHistory.add(result);
-      }
+      selectedDate = dateOnly(DateTime.now());
     });
   }
 
@@ -195,6 +225,7 @@ class _HomePageState extends State<HomePage> {
         MaterialPageRoute(
           builder: (_) => MealRecommendationPage(
             result: latestResult,
+            selectedDate: selectedDate,
           ),
         ),
       ).then((_) async {
@@ -295,6 +326,8 @@ class _HomePageState extends State<HomePage> {
                             setState(() {
                               selectedDate = dateOnly(picked);
                             });
+
+                            await loadSelectedDateData();
                           }
                         },
                         icon: const Icon(
@@ -327,10 +360,12 @@ class _HomePageState extends State<HomePage> {
                         return Expanded(
                           child: InkWell(
                             borderRadius: BorderRadius.circular(20),
-                            onTap: () {
+                            onTap: () async {
                               setState(() {
                                 selectedDate = date;
                               });
+
+                              await loadSelectedDateData();
                             },
                             child: Column(
                               children: [

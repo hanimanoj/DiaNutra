@@ -6,10 +6,12 @@ import '../../services/firestore_service.dart';
 
 class MealRecommendationPage extends StatefulWidget {
   final TdeeCalculationResult? result;
+  final DateTime selectedDate;
 
   const MealRecommendationPage({
     super.key,
     required this.result,
+    required this.selectedDate,
   });
 
   @override
@@ -25,6 +27,14 @@ class _MealRecommendationPageState
   static const Color diaCard = Color(0xFFC9DFCD);
 
   int selectedCategory = 0;
+
+  String formatNutrition(dynamic value) {
+    final number = value is num
+        ? value.toDouble()
+        : double.tryParse(value.toString()) ?? 0.0;
+
+    return number.toStringAsFixed(1);
+  }
 
   @override
   void initState() {
@@ -347,6 +357,7 @@ class _MealRecommendationPageState
     try {
       await firestoreService.updateFoodServing(
         trackingId: trackingId,
+        date: widget.selectedDate,
         foodName: foodName,
         mealType: mealType,
         recommendationType: recommendationType,
@@ -476,7 +487,7 @@ class _MealRecommendationPageState
     });
 
     try {
-      final foods = await firestoreService.getDailyFoodTracking();
+      final foods = await firestoreService.getDailyFoodTracking(date: widget.selectedDate);
 
       if (!mounted) return;
 
@@ -500,6 +511,7 @@ class _MealRecommendationPageState
     try {
       await firestoreService.removeFoodFromDailyTracking(
         foodId: foodId,
+        date: widget.selectedDate,
       );
 
       if (!mounted) return;
@@ -729,18 +741,19 @@ class _MealRecommendationPageState
           ),
           const SizedBox(height: 12),
           Text(
-            '${meal['Calories']} kcal',
+            '${formatNutrition(meal['Calories'])} kcal',
             style: const TextStyle(
               color: diaGreen,
               fontSize: 22,
               fontWeight: FontWeight.bold,
             ),
           ),
+
           const SizedBox(height: 10),
-          Text('Carbs: ${meal['Carbs']} g'),
-          Text('Protein: ${meal['Protein']} g'),
-          Text('Fat: ${meal['Fat']} g'),
-          Text('Fibre: ${meal['Fiber']} g'),
+
+          Text('Carbs: ${formatNutrition(meal['Carbs'])} g'),
+          Text('Protein: ${formatNutrition(meal['Protein'])} g'),
+          Text('Fat: ${formatNutrition(meal['Fat'])} g'),
           Text('Glycemic Index: ${meal['Glycemic Index']}'),
 
           const SizedBox(height: 12),
@@ -862,19 +875,24 @@ class _MealRecommendationPageState
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Text('${food['Calories']} kcal'),
+
+                    Text('${formatNutrition(food['Calories'])} kcal'),
+                    
                     Text(
-                      'Carbs: ${food['Carbohydrates']}g',
+                      'Carbs: ${formatNutrition(food['Carbohydrates'])}g',
                       style: const TextStyle(fontSize: 11),
                     ),
+
                     Text(
-                      'Protein: ${food['Protein']}g',
+                      'Protein: ${formatNutrition(food['Protein'])}g',
                       style: const TextStyle(fontSize: 11),
                     ),
+
                     Text(
-                      'Fat: ${food['Fat']}g',
+                      'Fat: ${formatNutrition(food['Fat'])}g',
                       style: const TextStyle(fontSize: 11),
                     ),
+
                     Text(
                       'GI: ${food['Glycemic Index']}',
                       style: const TextStyle(fontSize: 11),

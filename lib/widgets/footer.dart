@@ -39,8 +39,8 @@ class DiaNutraFooter extends StatelessWidget {
           label: 'Meal',
         ),
         BottomNavigationBarItem(
-          icon: Icon(Icons.access_time),
-          label: 'History',
+          icon: Icon(Icons.saved_search),
+          label: 'Search',
         ),
         BottomNavigationBarItem(
           icon: Icon(Icons.person_outline),

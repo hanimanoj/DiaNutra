@@ -37,6 +37,23 @@ class _UserFormPageState extends State<UserFormPage> {
     'Extra Active',
   ];
 
+  String getActivityDescription(String level) {
+    switch (level) {
+      case 'Sedentary':
+        return 'Sedentary (light house chores)';
+      case 'Slightly Active':
+        return 'Slightly Active (exercise 1–3x/week)';
+      case 'Moderately Active':
+        return 'Moderately Active (exercise 6–7x/week)';
+      case 'Very Active':
+        return 'Very Active (vigorous exercise daily)';
+      case 'Extra Active':
+        return 'Extra Active (heavy exercise 2+ times/day)';
+      default:
+        return level;
+    }
+  }
+
   @override
   void dispose() {
     ageController.dispose();
@@ -211,7 +228,9 @@ class _UserFormPageState extends State<UserFormPage> {
               return DropdownMenuItem<String>(
                 value: option,
                 child: Text(
-                  option,
+                  label == 'Activity Level'
+                      ? getActivityDescription(option)
+                      : option,
                   overflow: TextOverflow.ellipsis,
                 ),
               );
@@ -254,7 +273,10 @@ class _UserFormPageState extends State<UserFormPage> {
 
       if (!mounted) return;
 
-      // Step 4: Navigate to TDEE Result Page
+      // Step 4 : Save today's TDEE calculation
+      await FirestoreService().saveDailyCalculation(result);
+
+      // Step 5: Navigate to TDEE Result Page
       final response = await Navigator.push<dynamic>(
         context,
         MaterialPageRoute(
@@ -432,9 +454,8 @@ class _UserFormPageState extends State<UserFormPage> {
                         options: const [
                           'Type 1',
                           'Type 2',
-                          'Prediabetes',
                           'Gestational Diabetes',
-                          'Not Diagnosed',
+                          'No Diabetes',
                         ],
                         onChanged: (value) {
                           setState(() => diabetesType = value);
