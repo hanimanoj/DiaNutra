@@ -28,6 +28,7 @@ class _UserFormPageState extends State<UserFormPage> {
   String? gender;
   String? diabetesType;
   String? activityLevel;
+  bool isLoadingProfile = true;
 
   final List<String> activityOptions = [
     'Sedentary',
@@ -36,6 +37,38 @@ class _UserFormPageState extends State<UserFormPage> {
     'Very Active',
     'Extra Active',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    loadUserProfile();
+  }
+
+  Future<void> loadUserProfile() async {
+    try {
+      final profile = await FirestoreService().getUserProfile();
+
+      if (profile != null && mounted) {
+        setState(() {
+          ageController.text = profile['age']?.toString() ?? '';
+          gender = profile['gender'];
+          heightController.text = profile['height']?.toString() ?? '';
+          diabetesType = profile['diabetesType'];
+          healthController.text = profile['healthInformation'] ?? '';
+
+          activityLevel = profile['activityLevel'];
+        });
+      }
+    } catch (e) {
+      debugPrint('Unable to load user profile: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoadingProfile = false;
+        });
+      }
+    }
+  }
 
   String getActivityDescription(String level) {
     switch (level) {
@@ -276,11 +309,24 @@ class _UserFormPageState extends State<UserFormPage> {
       // Step 4 : Save today's TDEE calculation
       await FirestoreService().saveDailyCalculation(result);
 
-      // Step 5: Navigate to TDEE Result Page
+      // Step 5: Create a new recommendation set
+      final calculationDate = DateTime.now();
+
+      final recommendationSetId =
+          await FirestoreService().createRecommendationSet(
+        result: result,
+        date: calculationDate,
+      );
+
+      // Step 6: Navigate to TDEE Result Page
       final response = await Navigator.push<dynamic>(
         context,
         MaterialPageRoute(
-          builder: (context) => TdeeResultPage(result: result),
+          builder: (context) => TdeeResultPage(
+            result: result,
+            recommendationSetId: recommendationSetId,
+            calculationDate: calculationDate,
+          ),
         ),
       );
 
@@ -298,7 +344,6 @@ class _UserFormPageState extends State<UserFormPage> {
       );
     }
   }
-
 
   void handleTabTap(int index) {
     if (index == 0) {
@@ -518,7 +563,7 @@ class _UserFormPageState extends State<UserFormPage> {
                         width: double.infinity,
                         height: 44,
                         child: ElevatedButton.icon(
-                          onPressed: calculateTdee,
+                          onPressed: isLoadingProfile ? null : calculateTdee,
                           icon: const Icon(
                             Icons.calculate_outlined,
                             size: 22,

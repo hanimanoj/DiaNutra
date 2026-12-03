@@ -105,6 +105,7 @@ class FirestoreService {
     });
   }
 
+  
   // Save TDEE calculation for today's record
   Future<void> saveDailyCalculation(
     TdeeCalculationResult result,
@@ -134,25 +135,9 @@ class FirestoreService {
       'fat': result.fat,
       'calculatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
-
-    // Reset existing food tracking for this date
-    final foodsSnapshot = await _db
-        .collection('users')
-        .doc(uid)
-        .collection('daily_tracking')
-        .doc(dateId)
-        .collection('foods')
-        .get();
-
-    final batch = _db.batch();
-
-    for (final food in foodsSnapshot.docs) {
-      batch.delete(food.reference);
-    }
-
-    await batch.commit();
   }
 
+  
   // Get today's TDEE calculation
   Future<TdeeCalculationResult?> getTodayDailyCalculation({DateTime? date}) async {
     final uid = currentUserId;
@@ -394,6 +379,145 @@ class FirestoreService {
       'addedAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
+  }
+
+
+  // Create a new recommendation set for each TDEE calculation
+  Future<String> createRecommendationSet({
+    required TdeeCalculationResult result,
+    DateTime? date,
+  }) async {
+    final uid = currentUserId;
+
+    if (uid == null) {
+      throw Exception('User is not logged in.');
+    }
+
+    final selectedDate = date ?? DateTime.now();
+
+    final dateId =
+        '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
+
+    final recommendationRef = _db
+        .collection('users')
+        .doc(uid)
+        .collection('daily_tracking')
+        .doc(dateId)
+        .collection('recommendation_sets')
+        .doc();
+
+    await recommendationRef.set({
+      'bmr': result.bmr,
+      'tdee': result.tdee,
+      'bmi': result.bmi,
+      'carbs': result.carbs,
+      'protein': result.protein,
+      'fat': result.fat,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+
+    return recommendationRef.id;
+  }
+
+  // Save recommendations for a specific meal category
+  Future<void> saveRecommendations({
+    required String recommendationSetId,
+    required String category,
+    required List<dynamic> meals,
+    required List<dynamic> foods,
+    DateTime? date,
+  }) async {
+    final uid = currentUserId;
+
+    if (uid == null) {
+      throw Exception('User is not logged in.');
+    }
+
+    final selectedDate = date ?? DateTime.now();
+
+    final dateId =
+        '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
+
+    await _db
+        .collection('users')
+        .doc(uid)
+        .collection('daily_tracking')
+        .doc(dateId)
+        .collection('recommendation_sets')
+        .doc(recommendationSetId)
+        .collection('categories')
+        .doc(category)
+        .set({
+      'meals': meals,
+      'foods': foods,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  // Retrieve saved recommendations for a specific meal category
+  Future<Map<String, dynamic>?> getSavedRecommendations({
+    required String recommendationSetId,
+    required String category,
+    DateTime? date,
+  }) async {
+    final uid = currentUserId;
+
+    if (uid == null) {
+      throw Exception('User is not logged in.');
+    }
+
+    final selectedDate = date ?? DateTime.now();
+
+    final dateId =
+        '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
+
+    final doc = await _db
+        .collection('users')
+        .doc(uid)
+        .collection('daily_tracking')
+        .doc(dateId)
+        .collection('recommendation_sets')
+        .doc(recommendationSetId)
+        .collection('categories')
+        .doc(category)
+        .get();
+
+    if (!doc.exists || doc.data() == null) {
+      return null;
+    }
+
+    return doc.data();
+  }
+
+  Future<String?> getLatestRecommendationSetId({
+    DateTime? date,
+  }) async {
+    final uid = currentUserId;
+
+    if (uid == null) {
+      throw Exception('User is not logged in.');
+    }
+
+    final selectedDate = date ?? DateTime.now();
+
+    final dateId =
+        '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
+
+    final snapshot = await _db
+        .collection('users')
+        .doc(uid)
+        .collection('daily_tracking')
+        .doc(dateId)
+        .collection('recommendation_sets')
+        .orderBy('createdAt', descending: true)
+        .limit(1)
+        .get();
+
+    if (snapshot.docs.isEmpty) {
+      return null;
+    }
+
+    return snapshot.docs.first.id;
   }
 
 }

@@ -7,11 +7,13 @@ import '../../services/firestore_service.dart';
 class MealRecommendationPage extends StatefulWidget {
   final TdeeCalculationResult? result;
   final DateTime selectedDate;
+  final String recommendationSetId;
 
   const MealRecommendationPage({
     super.key,
     required this.result,
     required this.selectedDate,
+    required this.recommendationSetId,
   });
 
   @override
@@ -424,6 +426,7 @@ class _MealRecommendationPageState
     };
   }
 
+  
   Future<void> loadRecommendations() async {
     final targets = selectedMealTargets;
 
@@ -444,20 +447,65 @@ class _MealRecommendationPageState
     try {
       final mealType = categories[selectedCategory];
 
-      final meals = await recommendationService.getMealRecommendation(
-        mealType: mealType,
-        calories: targets['calories']!,
-        carbs: targets['carbs']!,
-        protein: targets['protein']!,
-        fat: targets['fat']!,
+      // Step 1: Check for previously saved recommendations
+      final savedRecommendations =
+          await firestoreService.getSavedRecommendations(
+        recommendationSetId: widget.recommendationSetId,
+        category: mealType,
+        date: widget.selectedDate,
       );
 
-      final foods = await recommendationService.getFoodRecommendations(
-        calories: targets['calories']!,
-        carbs: targets['carbs']!,
-        protein: targets['protein']!,
-        fat: targets['fat']!,
-      );
+      List<dynamic> meals;
+      List<dynamic> foods;
+
+      if (savedRecommendations != null) {
+        // Step 2: Use existing recommendations
+        meals = List<dynamic>.from(
+          savedRecommendations['meals'] ?? [],
+        );
+
+        foods = List<dynamic>.from(
+          savedRecommendations['foods'] ?? [],
+        );
+
+      } else {
+        // Step 3: Generate recommendations if none exist
+        final profile = await firestoreService.getUserProfile();
+
+        final diabetesType =
+            profile?['diabetesType']?.toString();
+
+        if (diabetesType == null || diabetesType.isEmpty) {
+          throw Exception(
+            'Please complete your diabetes profile first.',
+          );
+        }
+
+        meals = await recommendationService.getMealRecommendation(
+          mealType: mealType,
+          calories: targets['calories']!,
+          carbs: targets['carbs']!,
+          protein: targets['protein']!,
+          fat: targets['fat']!,
+        );
+
+        foods = await recommendationService.getFoodRecommendations(
+          calories: targets['calories']!,
+          carbs: targets['carbs']!,
+          protein: targets['protein']!,
+          fat: targets['fat']!,
+          diabetesType: diabetesType,
+        );
+
+        // Step 4: Save generated recommendations
+        await firestoreService.saveRecommendations(
+          recommendationSetId: widget.recommendationSetId,
+          category: mealType,
+          meals: meals,
+          foods: foods,
+          date: widget.selectedDate,
+        );
+      }
 
       if (!mounted) return;
 
@@ -465,12 +513,14 @@ class _MealRecommendationPageState
         recommendedMeals = meals;
         recommendedFoods = foods;
       });
+
     } catch (e) {
       if (!mounted) return;
 
       setState(() {
         errorMessage = e.toString();
       });
+
     } finally {
       if (mounted) {
         setState(() {

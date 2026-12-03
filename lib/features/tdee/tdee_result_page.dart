@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/calculation.dart';
 import '../../widgets/footer.dart';
+import '../meal/meal_recommendation_page.dart';
 
 const Color resultGreen = Color(0xFF176744);
 const Color resultMint = Color(0xFFF3FFF0);
@@ -11,11 +12,15 @@ const Color resultBlue = Color(0xFF7B8BD8);
 class TdeeResultPage extends StatelessWidget {
   final TdeeCalculationResult result;
   final Future<void> Function()? onSaveHistory;
+  final String recommendationSetId;
+  final DateTime calculationDate;
 
   const TdeeResultPage({
     super.key,
     required this.result,
     this.onSaveHistory,
+    required this.recommendationSetId,
+    required this.calculationDate,
   });
 
   String formatNumber(double value) {
@@ -289,10 +294,13 @@ class TdeeResultPage extends StatelessWidget {
                         icon: Icons.restaurant_menu,
                         label: 'View Food Recommendation',
                         onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Food recommendation page will be connected next.',
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => MealRecommendationPage(
+                                result: result,
+                                selectedDate: calculationDate,
+                                recommendationSetId: recommendationSetId,
                               ),
                             ),
                           );

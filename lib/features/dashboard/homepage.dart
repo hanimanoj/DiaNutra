@@ -197,16 +197,19 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> openCalculateTdee() async {
-    final response = await Navigator.push<dynamic>(
+    await Navigator.push<dynamic>(
       context,
       MaterialPageRoute(
         builder: (context) => const UserFormPage(),
       ),
     );
 
-    if (!mounted || response == null) return;
+    if (!mounted) return;
 
+    // Reload latest TDEE calculation
     await loadTodayCalculation();
+
+    // Reload daily food tracking
     await loadDailyTracking();
 
     if (!mounted) return;
@@ -216,25 +219,56 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  void selectTab(int index) {
+  Future<void> selectTab(int index) async {
     setState(() => selectedTab = index);
 
     if (index == 2) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => MealRecommendationPage(
-            result: latestResult,
-            selectedDate: selectedDate,
+      try {
+        final recommendationSetId =
+            await firestoreService.getLatestRecommendationSetId(
+          date: selectedDate,
+        );
+
+        if (!mounted) return;
+
+        if (recommendationSetId == null || latestResult == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Please calculate your TDEE first.'),
+            ),
+          );
+
+          setState(() => selectedTab = 0);
+          return;
+        }
+
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => MealRecommendationPage(
+              result: latestResult,
+              selectedDate: selectedDate,
+              recommendationSetId: recommendationSetId,
+            ),
           ),
-        ),
-      ).then((_) async {
+        );
+
         if (!mounted) return;
 
         await loadDailyTracking();
 
         setState(() => selectedTab = 0);
-      });
+
+      } catch (e) {
+        if (!mounted) return;
+
+        setState(() => selectedTab = 0);
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to load recommendations: $e')),
+        );
+      }
+
       return;
     }
 
@@ -249,6 +283,7 @@ class _HomePageState extends State<HomePage> {
           setState(() => selectedTab = 0);
         }
       });
+
       return;
     }
 
@@ -260,7 +295,6 @@ class _HomePageState extends State<HomePage> {
       );
     }
   }
-
 
   @override
   Widget build(BuildContext context) {

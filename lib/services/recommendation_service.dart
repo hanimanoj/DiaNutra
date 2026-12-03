@@ -24,12 +24,14 @@ class RecommendationService {
     }
   }
 
+  
   // Get food recommendations
   Future<List<dynamic>> getFoodRecommendations({
     required double calories,
     required double carbs,
     required double protein,
     required double fat,
+    required String diabetesType,
   }) async {
     final response = await http.post(
       Uri.parse('$baseUrl/recommend/foods'),
@@ -39,6 +41,7 @@ class RecommendationService {
         'carbs': carbs,
         'protein': protein,
         'fat': fat,
+        'diabetes_type': diabetesType,
       }),
     ).timeout(const Duration(seconds: 15));
 
@@ -49,8 +52,11 @@ class RecommendationService {
       return data['recommendations'] as List<dynamic>;
     }
 
-    throw Exception(data['message'] ?? 'Failed to get food recommendations');
+    throw Exception(
+      data['message'] ?? 'Failed to get food recommendations',
+    );
   }
+
 
   Map<String, double> getMealTargets({
     required String mealType,

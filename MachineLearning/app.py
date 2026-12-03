@@ -26,18 +26,14 @@ food_df = pd.read_excel(
     DATA_DIR / "Dianutra_Food_Database.xlsx"
 )
 
-# Apply original food filtering
-food_features = food_df[
-    (food_df["Suitable for Diabetes"] == 1) &
-    (food_df["Malaysian Availability"] == "Yes") &
-    (food_df["Glycemic Index"].between(1, 55))
-].copy()
-
-food_knn = food_features.copy()
+# Keep all Malaysian-available foods
+food_knn = food_df[
+    food_df["Malaysian Availability"].astype(str).str.strip().str.lower() == "yes"
+].copy().reset_index(drop=True)
 
 print("\n===== FOOD FILTER CHECK =====")
 print("Total original foods:", len(food_df))
-print("Total filtered foods:", len(food_knn))
+print("Total Malaysian available foods:", len(food_knn))
 
 print("\nMalaysian Availability:")
 print(food_knn["Malaysian Availability"].value_counts())
@@ -103,6 +99,8 @@ def recommend_foods():
     try:
         data = request.get_json()
 
+        diabetes_type = data["diabetes_type"]
+
         target_data = pd.DataFrame([{
             "Calories": float(data["calories"]),
             "Carbohydrates": float(data["carbs"]),
@@ -113,13 +111,47 @@ def recommend_foods():
         # Apply trained scaler
         target_scaled = scaler_food.transform(target_data)
 
-        # Find 5 nearest foods
+        # Find nearest food candidates
         distances, indices = food_knn_model.kneighbors(
-            target_scaled
+            target_scaled,
+            n_neighbors=len(food_knn)
         )
 
-        recommendations = food_knn.iloc[indices[0]].copy()
-        recommendations["Distance"] = distances[0]
+        # Retrieve nearest foods
+        candidates = food_knn.iloc[indices[0]].copy()
+        candidates["Distance"] = distances[0]
+
+        # Apply filtering based on diabetes type
+        if diabetes_type in [
+            "Type 1",
+            "Type 2",
+            "Gestational Diabetes"
+        ]:
+
+            candidates = candidates[
+                (candidates["Suitable for Diabetes"] == 1) &
+                (pd.to_numeric(
+                    candidates["Glycemic Index"],
+                    errors="coerce"
+                ).between(1, 55))
+            ]
+
+        elif diabetes_type == "No Diabetes":
+            pass
+
+        else:
+            return jsonify({
+                "status": "error",
+                "message": "Invalid diabetes type"
+            }), 400
+
+        # Select the 20 nearest eligible foods
+        candidates = candidates.head(20)
+
+        # Randomly select 5 recommendations
+        recommendations = candidates.sample(
+            n=min(5, len(candidates))
+        )
 
         result = json.loads(
             recommendations.to_json(orient="records")
@@ -135,7 +167,6 @@ def recommend_foods():
             "status": "error",
             "message": str(e)
         }), 400
-
 
 # Meal recommendation endpoint
 @app.route("/recommend/meal", methods=["POST"])
