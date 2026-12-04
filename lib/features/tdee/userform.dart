@@ -280,8 +280,54 @@ class _UserFormPageState extends State<UserFormPage> {
   Future<void> calculateTdee() async {
     if (!_formKey.currentState!.validate()) return;
 
+    final calculationDate = DateTime.now();
+    final firestoreService = FirestoreService();
+
     try {
-      // Step 1: Calculate TDEE
+      // Step 1: Check whether today's TDEE already exists
+      final existingCalculation =
+          await firestoreService.getTodayDailyCalculation(
+        date: calculationDate,
+      );
+
+      if (!mounted) return;
+
+      // Step 2: Show confirmation if today's TDEE already exists
+      if (existingCalculation != null) {
+        final confirm = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Recalculate TDEE?'),
+            content: const Text(
+              'You already have a TDEE calculation for today. '
+              'Continuing will replace your current TDEE and delete '
+              "today's food tracking records. Do you want to continue?",
+            ),
+            actions: [
+              TextButton(
+                onPressed: () =>
+                    Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () =>
+                    Navigator.pop(dialogContext, true),
+                child: const Text('Continue'),
+              ),
+            ],
+          ),
+        );
+
+        // Stop if user cancels
+        if (confirm != true) return;
+
+        // Clear today's previous recommendation and food tracking data
+        await firestoreService.clearDailyRecommendationData(
+          date: calculationDate,
+        );
+      }
+
+      // Step 3: Calculate TDEE
       final result = TdeeCalculator.calculate(
         age: int.parse(ageController.text),
         gender: gender!,
@@ -290,8 +336,8 @@ class _UserFormPageState extends State<UserFormPage> {
         activityLevel: activityLevel!,
       );
 
-      // Step 2: Save user profile
-      await FirestoreService().saveTdeeProfile(
+      // Step 4: Save user profile
+      await firestoreService.saveTdeeProfile(
         age: int.parse(ageController.text),
         gender: gender!,
         heightCm: double.parse(heightController.text),
@@ -301,24 +347,22 @@ class _UserFormPageState extends State<UserFormPage> {
         healthInformation: healthController.text.trim(),
       );
 
-      // Step 3: Automatically save calculation history
-      await FirestoreService().saveCalculationHistory(result);
+      // Step 5: Save calculation history
+      await firestoreService.saveCalculationHistory(result);
 
       if (!mounted) return;
 
-      // Step 4 : Save today's TDEE calculation
-      await FirestoreService().saveDailyCalculation(result);
+      // Step 6: Save today's active TDEE
+      await firestoreService.saveDailyCalculation(result);
 
-      // Step 5: Create a new recommendation set
-      final calculationDate = DateTime.now();
-
+      // Step 7: Create a new recommendation set
       final recommendationSetId =
-          await FirestoreService().createRecommendationSet(
+          await firestoreService.createRecommendationSet(
         result: result,
         date: calculationDate,
       );
 
-      // Step 6: Navigate to TDEE Result Page
+      // Step 8: Navigate to TDEE Result Page
       final response = await Navigator.push<dynamic>(
         context,
         MaterialPageRoute(

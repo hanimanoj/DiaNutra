@@ -5,14 +5,17 @@ import '../../services/firestore_service.dart';
 const Color detailGreen = Color(0xFF176744);
 const Color detailMint = Color(0xFFF3FFF0);
 const Color detailCardColor = Color(0xFFC9DFCD);
-const Color detailBlue = Color(0xFF7B8BD8);
 
 class NutrientDetailsPage extends StatefulWidget {
   final TdeeCalculationResult result;
+  final String? recommendationSetId;
+  final DateTime selectedDate;
 
   const NutrientDetailsPage({
     super.key,
     required this.result,
+    this.recommendationSetId,
+    required this.selectedDate,
   });
 
   @override
@@ -41,7 +44,20 @@ class _NutrientDetailsPageState extends State<NutrientDetailsPage> {
     });
 
     try {
-      final foods = await firestoreService.getDailyFoodTracking();
+      final List<Map<String, dynamic>> foods;
+
+      if (widget.recommendationSetId != null) {
+        // New tracking structure
+        foods = await firestoreService.getRecommendationFoodTracking(
+          recommendationSetId: widget.recommendationSetId!,
+          date: widget.selectedDate,
+        );
+      } else {
+        // Legacy tracking structure
+        foods = await firestoreService.getDailyFoodTracking(
+          date: widget.selectedDate,
+        );
+      }
 
       if (!mounted) return;
 
@@ -222,7 +238,7 @@ class _NutrientDetailsPageState extends State<NutrientDetailsPage> {
           ),
           const SizedBox(height: 8),
           Text(
-            '${consumed.toStringAsFixed(1)} $unit remaining',
+            '${consumed.toStringAsFixed(1)} $unit consumed',
             style: const TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 15,

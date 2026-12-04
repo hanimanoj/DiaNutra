@@ -26,49 +26,137 @@ class _HomePageState extends State<HomePage> {
   DateTime selectedDate = DateTime.now();
   int selectedTab = 0;
   TdeeCalculationResult? latestResult;
+  String? latestRecommendationSetId;
+
+  List<Map<String, dynamic>> recommendationHistory = [];
 
   final FirestoreService firestoreService = FirestoreService();
 
   List<Map<String, dynamic>> dailyFoods = [];
   bool isTrackingLoading = false;
 
-  final List<TdeeCalculationResult> savedHistory = [];
-  final Set<DateTime> loggedDates = {};
-
   @override
   void initState() {
     super.initState();
-    loadTodayCalculation();
-    loadDailyTracking();
+    loadRecommendationHistory();
   }
 
-  Future<void> loadTodayCalculation() async {
+  Future<void> selectRecommendationSet(int index) async {
+    if (index < 0 || index >= recommendationHistory.length) return;
+
+    final selectedSet = recommendationHistory[index];
+    final recommendationSetId = selectedSet['id'] as String;
+
+    final result = TdeeCalculationResult(
+      bmr: (selectedSet['bmr'] as num).toDouble(),
+      tdee: (selectedSet['tdee'] as num).toDouble(),
+      bmi: (selectedSet['bmi'] as num).toDouble(),
+      carbs: (selectedSet['carbs'] as num).toDouble(),
+      protein: (selectedSet['protein'] as num).toDouble(),
+      fat: (selectedSet['fat'] as num).toDouble(),
+    );
+
+    setState(() {
+      isTrackingLoading = true;
+    });
+
     try {
-      final result =
-          await firestoreService.getTodayDailyCalculation();
+      final foods = await firestoreService.getRecommendationFoodTracking(
+        recommendationSetId: recommendationSetId,
+        date: selectedDate,
+      );
 
       if (!mounted) return;
 
       setState(() {
         latestResult = result;
+        latestRecommendationSetId = recommendationSetId;
+        dailyFoods = foods;
+        isTrackingLoading = false;
       });
     } catch (e) {
-      debugPrint('Error loading today calculation: $e');
+      if (!mounted) return;
+
+      setState(() {
+        isTrackingLoading = false;
+      });
+
+      debugPrint('Error selecting recommendation set: $e');
     }
   }
 
+  Future<void> loadRecommendationHistory() async {
+    try {
+      final history = await firestoreService.getRecommendationSetHistory(
+        date: selectedDate,
+      );
+
+      if (!mounted) return;
+
+      if (history.isEmpty) {
+        final oldResult =
+            await firestoreService.getTodayDailyCalculation(
+          date: selectedDate,
+        );
+
+        final oldFoods =
+            await firestoreService.getDailyFoodTracking(
+          date: selectedDate,
+        );
+
+        if (!mounted) return;
+
+        setState(() {
+          recommendationHistory = [];
+          latestRecommendationSetId = null;
+          latestResult = oldResult;
+          dailyFoods = oldFoods;
+        });
+
+        return;
+      }
+
+      setState(() {
+        recommendationHistory = history;
+      });
+
+      // Automatically select the latest calculation
+      await selectRecommendationSet(history.length - 1);
+
+    } catch (e) {
+      debugPrint('Error loading recommendation history: $e');
+    }
+  }
+  
   Future<void> loadDailyTracking() async {
     setState(() {
       isTrackingLoading = true;
     });
 
     try {
-      final foods = await firestoreService.getDailyFoodTracking();
+      final recommendationSetId =
+          await firestoreService.getLatestRecommendationSetId(
+        date: selectedDate,
+      );
+
+      List<Map<String, dynamic>> foods = [];
+
+      if (recommendationSetId != null) {
+        foods = await firestoreService.getRecommendationFoodTracking(
+          recommendationSetId: recommendationSetId,
+          date: selectedDate,
+        );
+      } else {
+        foods = await firestoreService.getDailyFoodTracking(
+          date: selectedDate,
+        );
+      }
 
       if (!mounted) return;
 
       setState(() {
         dailyFoods = foods;
+        latestRecommendationSetId = recommendationSetId;
         isTrackingLoading = false;
       });
     } catch (e) {
@@ -83,35 +171,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> loadSelectedDateData() async {
-    try {
-      setState(() {
-        isTrackingLoading = true;
-      });
-
-      final result = await firestoreService.getTodayDailyCalculation(
-        date: selectedDate,
-      );
-
-      final foods = await firestoreService.getDailyFoodTracking(
-        date: selectedDate,
-      );
-
-      if (!mounted) return;
-
-      setState(() {
-        latestResult = result;
-        dailyFoods = foods;
-        isTrackingLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        isTrackingLoading = false;
-      });
-
-      debugPrint('Error loading selected date data: $e');
-    }
+    await loadRecommendationHistory();
   }
 
   Map<String, double> get dailyNutritionTotals {
@@ -192,10 +252,6 @@ class _HomePageState extends State<HomePage> {
     return startOfWeek.add(Duration(days: index));
   }
 
-  bool hasProgress(DateTime date) {
-    return loggedDates.contains(dateOnly(date));
-  }
-
   Future<void> openCalculateTdee() async {
     await Navigator.push<dynamic>(
       context,
@@ -206,11 +262,8 @@ class _HomePageState extends State<HomePage> {
 
     if (!mounted) return;
 
-    // Reload latest TDEE calculation
-    await loadTodayCalculation();
-
-    // Reload daily food tracking
-    await loadDailyTracking();
+    selectedDate = dateOnly(DateTime.now());
+    await loadRecommendationHistory();
 
     if (!mounted) return;
 
@@ -231,7 +284,7 @@ class _HomePageState extends State<HomePage> {
 
         if (!mounted) return;
 
-        if (recommendationSetId == null || latestResult == null) {
+        if (latestResult == null) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Please calculate your TDEE first.'),
@@ -389,7 +442,6 @@ class _HomePageState extends State<HomePage> {
                       children: List.generate(7, (index) {
                         final date = dateForDay(index);
                         final isSelected = dateOnly(selectedDate) == date;
-                        final isLogged = hasProgress(date);
 
                         return Expanded(
                           child: InkWell(
@@ -419,15 +471,9 @@ class _HomePageState extends State<HomePage> {
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
 
-                                    // Blue if updated progress, transparent if not
-                                    color: isLogged
-                                        ? diaBlue
-                                        : Colors.transparent,
-
+                                    color: Colors.transparent,
                                     border: Border.all(
-                                      color: isLogged
-                                          ? diaBlue
-                                          : Colors.grey,
+                                      color: Colors.grey,
                                       width: 1.2,
                                     ),
                                   ),
@@ -462,15 +508,17 @@ class _HomePageState extends State<HomePage> {
                     ),
                     child: Column(
                       children: [
-                        const Text(
+                        const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
                           "Daily Nutrition Details",
-                          textAlign: TextAlign.center,
                           style: TextStyle(
                             color: diaGreen,
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
+                      ),
 
                         const SizedBox(height: 12),
 
@@ -519,7 +567,7 @@ class _HomePageState extends State<HomePage> {
                                           Text(
                                             latestResult == null
                                                 ? '0'
-                                                : remainingCalories.round().toString(),
+                                                : remainingCalories.toStringAsFixed(1),
                                             style: const TextStyle(
                                               fontSize: 20,
                                               fontWeight: FontWeight.bold,
@@ -553,8 +601,8 @@ class _HomePageState extends State<HomePage> {
                                   Text(
                                     latestResult == null
                                         ? '0 / 0 kcal/day'
-                                        : '${dailyNutritionTotals['calories']!.round()} / '
-                                          '${latestResult!.tdee.round()} kcal/day',
+                                        : '${dailyNutritionTotals['calories']!.toStringAsFixed(1)} / '
+                                          '${latestResult!.tdee.toStringAsFixed(1)} kcal/day',
                                     style: const TextStyle(
                                       color: Color.fromARGB(255, 0, 0, 0),
                                       fontSize: 12,
@@ -572,7 +620,7 @@ class _HomePageState extends State<HomePage> {
                           label: 'Carbs',
                           amount: latestResult == null
                               ? '0 / 0 g'
-                              : '${dailyNutritionTotals['carbs']!.round()} / ${latestResult!.carbs.round()} g',
+                              : '${dailyNutritionTotals['carbs']!.toStringAsFixed(1)} / ${latestResult!.carbs.toStringAsFixed(1)} g',
                           color: dailyNutritionTotals['carbs']! > (latestResult?.carbs ?? 0)
                               ? Colors.red
                               : const Color.fromARGB(255, 206, 103, 149),
@@ -585,7 +633,7 @@ class _HomePageState extends State<HomePage> {
                           label: 'Protein',
                           amount: latestResult == null
                               ? '0 / 0 g'
-                              : '${dailyNutritionTotals['protein']!.round()} / ${latestResult!.protein.round()} g',
+                              : '${dailyNutritionTotals['protein']!.toStringAsFixed(1)} / ${latestResult!.protein.toStringAsFixed(1)} g',
                           color: dailyNutritionTotals['protein']! > (latestResult?.protein ?? 0)
                               ? Colors.red
                               : const Color.fromARGB(255, 156, 58, 101),
@@ -598,7 +646,7 @@ class _HomePageState extends State<HomePage> {
                           label: 'Fat',
                           amount: latestResult == null
                               ? '0 / 0 g'
-                              : '${dailyNutritionTotals['fat']!.round()} / ${latestResult!.fat.round()} g',
+                              : '${dailyNutritionTotals['fat']!.toStringAsFixed(1)} / ${latestResult!.fat.toStringAsFixed(1)} g',
                           color: dailyNutritionTotals['fat']! > (latestResult?.fat ?? 0)
                               ? Colors.red
                               : Color.fromARGB(255, 142, 10, 124),
@@ -618,12 +666,14 @@ class _HomePageState extends State<HomePage> {
                                     MaterialPageRoute(
                                       builder: (_) => NutrientDetailsPage(
                                         result: latestResult!,
-                                      ),
+                                        recommendationSetId: latestRecommendationSetId,
+                                        selectedDate: selectedDate,
+                                      )
                                     ),
                                   ).then((_) async {
                                     if (!mounted) return;
 
-                                    await loadDailyTracking();
+                                    await loadSelectedDateData();
                                   });
                                 },
                             child: const Text(

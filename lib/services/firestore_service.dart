@@ -381,6 +381,74 @@ class FirestoreService {
     }, SetOptions(merge: true));
   }
 
+  // Update serving quantity for legacy food tracking
+  Future<void> updateLegacyFoodServing({
+    required String trackingId,
+    required double servingSize,
+    DateTime? date,
+  }) async {
+    final uid = currentUserId;
+
+    if (uid == null) {
+      throw Exception('User is not logged in.');
+    }
+
+    final selectedDate = date ?? DateTime.now();
+
+    final dateId =
+        '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
+
+    final foodRef = _db
+        .collection('users')
+        .doc(uid)
+        .collection('daily_tracking')
+        .doc(dateId)
+        .collection('foods')
+        .doc(trackingId);
+
+    final foodDoc = await foodRef.get();
+
+    if (!foodDoc.exists || foodDoc.data() == null) {
+      throw Exception('Food tracking record not found.');
+    }
+
+    if (servingSize <= 0) {
+      await foodRef.delete();
+      return;
+    }
+
+    final data = foodDoc.data()!;
+
+    final oldServing =
+        (data['servingSize'] as num?)?.toDouble() ?? 0;
+
+    if (oldServing <= 0) {
+      throw Exception('Invalid original serving size.');
+    }
+
+    final calories =
+        (data['calories'] as num? ?? 0).toDouble();
+
+    final carbs =
+        (data['carbs'] as num? ?? 0).toDouble();
+
+    final protein =
+        (data['protein'] as num? ?? 0).toDouble();
+
+    final fat =
+        (data['fat'] as num? ?? 0).toDouble();
+
+    final ratio = servingSize / oldServing;
+
+    await foodRef.update({
+      'servingSize': servingSize,
+      'calories': calories * ratio,
+      'carbs': carbs * ratio,
+      'protein': protein * ratio,
+      'fat': fat * ratio,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
 
   // Create a new recommendation set for each TDEE calculation
   Future<String> createRecommendationSet({
@@ -520,4 +588,209 @@ class FirestoreService {
     return snapshot.docs.first.id;
   }
 
+  Future<void> clearDailyRecommendationData({
+    DateTime? date,
+  }) async {
+    final uid = currentUserId;
+
+    if (uid == null) {
+      throw Exception('User is not logged in.');
+    }
+
+    final selectedDate = date ?? DateTime.now();
+
+    final dateId =
+        '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
+
+    final dailyRef = _db
+        .collection('users')
+        .doc(uid)
+        .collection('daily_tracking')
+        .doc(dateId);
+
+    // Delete all recommendation sets
+    final sets = await dailyRef
+        .collection('recommendation_sets')
+        .get();
+
+    for (final set in sets.docs) {
+      // Delete categories
+      final categories = await set.reference
+          .collection('categories')
+          .get();
+
+      for (final doc in categories.docs) {
+        await doc.reference.delete();
+      }
+
+      // Delete tracked foods
+      final foods = await set.reference
+          .collection('foods')
+          .get();
+
+      for (final doc in foods.docs) {
+        await doc.reference.delete();
+      }
+
+      await set.reference.delete();
+    }
+
+    // Delete legacy food tracking
+    final oldFoods = await dailyRef
+        .collection('foods')
+        .get();
+
+    for (final food in oldFoods.docs) {
+      await food.reference.delete();
+    }
+  }
+
+  //Load Food Tracking
+  Future<List<Map<String, dynamic>>> getRecommendationFoodTracking({
+    required String recommendationSetId,
+    DateTime? date,
+  }) async {
+    final uid = currentUserId;
+
+    if (uid == null) {
+      throw Exception('User is not logged in.');
+    }
+
+    final selectedDate = date ?? DateTime.now();
+
+    final dateId =
+        '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
+
+    final snapshot = await _db
+        .collection('users')
+        .doc(uid)
+        .collection('daily_tracking')
+        .doc(dateId)
+        .collection('recommendation_sets')
+        .doc(recommendationSetId)
+        .collection('foods')
+        .orderBy('addedAt', descending: true)
+        .get();
+
+    return snapshot.docs.map((doc) {
+      return {
+        'id': doc.id,
+        ...doc.data(),
+      };
+    }).toList();
+  }
+  
+  //Update Food Quantity
+  Future<void> updateRecommendationFoodServing({
+    required String recommendationSetId,
+    required String trackingId,
+    required String foodName,
+    required String mealType,
+    required String recommendationType,
+    required double servingSize,
+    required double caloriesPerServing,
+    required double carbsPerServing,
+    required double proteinPerServing,
+    required double fatPerServing,
+    DateTime? date,
+  }) async {
+    final uid = currentUserId;
+
+    if (uid == null) {
+      throw Exception('User is not logged in.');
+    }
+
+    final selectedDate = date ?? DateTime.now();
+
+    final dateId =
+        '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
+
+    final foodRef = _db
+        .collection('users')
+        .doc(uid)
+        .collection('daily_tracking')
+        .doc(dateId)
+        .collection('recommendation_sets')
+        .doc(recommendationSetId)
+        .collection('foods')
+        .doc(trackingId);
+
+    if (servingSize <= 0) {
+      await foodRef.delete();
+      return;
+    }
+
+    await foodRef.set({
+      'foodName': foodName,
+      'mealType': mealType,
+      'recommendationType': recommendationType,
+      'servingSize': servingSize,
+      'calories': caloriesPerServing * servingSize,
+      'carbs': carbsPerServing * servingSize,
+      'protein': proteinPerServing * servingSize,
+      'fat': fatPerServing * servingSize,
+      'addedAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  //Remove Tracked Food
+  Future<void> removeRecommendationFood({
+    required String recommendationSetId,
+    required String foodId,
+    DateTime? date,
+  }) async {
+    final uid = currentUserId;
+
+    if (uid == null) {
+      throw Exception('User is not logged in.');
+    }
+
+    final selectedDate = date ?? DateTime.now();
+
+    final dateId =
+        '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
+
+    await _db
+        .collection('users')
+        .doc(uid)
+        .collection('daily_tracking')
+        .doc(dateId)
+        .collection('recommendation_sets')
+        .doc(recommendationSetId)
+        .collection('foods')
+        .doc(foodId)
+        .delete();
+  }
+
+  Future<List<Map<String, dynamic>>> getRecommendationSetHistory({
+    DateTime? date,
+  }) async {
+    final uid = currentUserId;
+
+    if (uid == null) {
+      throw Exception('User is not logged in.');
+    }
+
+    final selectedDate = date ?? DateTime.now();
+
+    final dateId =
+        '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
+
+    final snapshot = await _db
+        .collection('users')
+        .doc(uid)
+        .collection('daily_tracking')
+        .doc(dateId)
+        .collection('recommendation_sets')
+        .orderBy('createdAt', descending: false)
+        .get();
+
+    return snapshot.docs.map((doc) {
+      return {
+        'id': doc.id,
+        ...doc.data(),
+      };
+    }).toList();
+  }
 }

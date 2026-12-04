@@ -7,13 +7,13 @@ import '../../services/firestore_service.dart';
 class MealRecommendationPage extends StatefulWidget {
   final TdeeCalculationResult? result;
   final DateTime selectedDate;
-  final String recommendationSetId;
+  final String? recommendationSetId;
 
   const MealRecommendationPage({
     super.key,
     required this.result,
     required this.selectedDate,
-    required this.recommendationSetId,
+    this.recommendationSetId,
   });
 
   @override
@@ -53,7 +53,6 @@ class _MealRecommendationPageState
   List<dynamic> recommendedFoods = [];
 
   List<Map<String, dynamic>> dailyFoods = [];
-  bool isTrackingLoading = false;
 
   // Generate a consistent ID for each recommendation
   String getTrackingId({
@@ -334,6 +333,8 @@ class _MealRecommendationPageState
     );
   }
 
+
+
   Future<void> changeServing({
     required Map<String, dynamic> recommendation,
     required String recommendationType,
@@ -357,7 +358,8 @@ class _MealRecommendationPageState
     if (newServing < 0) return;
 
     try {
-      await firestoreService.updateFoodServing(
+      await firestoreService.updateRecommendationFoodServing(
+        recommendationSetId: widget.recommendationSetId!,
         trackingId: trackingId,
         date: widget.selectedDate,
         foodName: foodName,
@@ -369,7 +371,8 @@ class _MealRecommendationPageState
         carbsPerServing: (
           recommendationType == 'meal'
               ? recommendation['Carbs'] as num
-              : recommendation['Carbohydrates']as num).toDouble(),
+              : recommendation['Carbohydrates'] as num
+        ).toDouble(),
         proteinPerServing:
             (recommendation['Protein'] as num).toDouble(),
         fatPerServing:
@@ -387,7 +390,6 @@ class _MealRecommendationPageState
       );
     }
   }
-
 
   bool isLoading = false;
   String? errorMessage;
@@ -425,10 +427,19 @@ class _MealRecommendationPageState
       ),
     };
   }
-
   
   Future<void> loadRecommendations() async {
     final targets = selectedMealTargets;
+
+    if (widget.recommendationSetId == null) {
+      setState(() {
+        isLoading = false;
+        recommendedMeals = [];
+        recommendedFoods = [];
+        errorMessage = 'No saved recommendations for this date.';
+      });
+      return;
+    }
 
     if (targets == null) {
       setState(() {
@@ -450,7 +461,7 @@ class _MealRecommendationPageState
       // Step 1: Check for previously saved recommendations
       final savedRecommendations =
           await firestoreService.getSavedRecommendations(
-        recommendationSetId: widget.recommendationSetId,
+        recommendationSetId: widget.recommendationSetId!,
         category: mealType,
         date: widget.selectedDate,
       );
@@ -499,7 +510,7 @@ class _MealRecommendationPageState
 
         // Step 4: Save generated recommendations
         await firestoreService.saveRecommendations(
-          recommendationSetId: widget.recommendationSetId,
+          recommendationSetId: widget.recommendationSetId!,
           category: mealType,
           meals: meals,
           foods: foods,
@@ -532,59 +543,24 @@ class _MealRecommendationPageState
 
   // Load today's food tracking records
   Future<void> loadDailyTracking() async {
-    setState(() {
-      isTrackingLoading = true;
-    });
-
     try {
-      final foods = await firestoreService.getDailyFoodTracking(date: widget.selectedDate);
+      final foods = widget.recommendationSetId != null
+          ? await firestoreService.getRecommendationFoodTracking(
+              recommendationSetId: widget.recommendationSetId!,
+              date: widget.selectedDate,
+            )
+          : await firestoreService.getDailyFoodTracking(
+              date: widget.selectedDate,
+            );
 
       if (!mounted) return;
 
       setState(() {
         dailyFoods = foods;
-        isTrackingLoading = false;
       });
     } catch (e) {
       if (!mounted) return;
-
-      setState(() {
-        isTrackingLoading = false;
-      });
-
       debugPrint('Daily Tracking Error: $e');
-    }
-  }
-
-  // Remove tracked food or meal
-  Future<void> removeTrackedFood(String foodId) async {
-    try {
-      await firestoreService.removeFoodFromDailyTracking(
-        foodId: foodId,
-        date: widget.selectedDate,
-      );
-
-      if (!mounted) return;
-
-      await loadDailyTracking();
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Item removed from Daily Tracking.'),
-          backgroundColor: diaGreen,
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to remove item: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
     }
   }
 
@@ -693,9 +669,8 @@ class _MealRecommendationPageState
 
               const SizedBox(height: 18),
 
-              // Daily Nutrition Summary
               _buildDailyNutritionSummary(),
-            
+
               const SizedBox(height: 22),
 
               Text(
@@ -709,7 +684,6 @@ class _MealRecommendationPageState
 
               const SizedBox(height: 12),
 
-              // Meal recommendation placeholder
               _buildMealRecommendation(),
 
               const SizedBox(height: 20),
@@ -725,7 +699,6 @@ class _MealRecommendationPageState
 
               const SizedBox(height: 12),
 
-              //Food recommendation placeholder
               _buildFoodRecommendations(),
             ],
           ),
@@ -733,8 +706,6 @@ class _MealRecommendationPageState
       ),
     );
   }
-
-  
 
   Widget _buildMealRecommendation() {
     if (isLoading) {
