@@ -1090,7 +1090,6 @@ class _MealRecommendationPageState extends State<MealRecommendationPage> {
           );
 
           final gi = databaseFood['glycemicIndex'];
-          final giScale = databaseFood['glycemicScale'];
 
           return Container(
             width: double.infinity,

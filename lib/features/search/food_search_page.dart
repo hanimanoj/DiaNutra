@@ -77,14 +77,6 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
     });
   }
 
-  void _showAddFoodMessage(String foodName) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$foodName selected. Add Food popup will be connected next.'),
-      ),
-    );
-  }
-
   Widget _buildNutrient(String label, dynamic value, String unit) {
     final number = (value as num?)?.toDouble() ?? 0;
 

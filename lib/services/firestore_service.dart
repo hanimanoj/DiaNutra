@@ -851,9 +851,8 @@ class FirestoreService {
       }
 
       // Include records with either TDEE calculation or tracked food
-      if (calculationData != null &&
-          (calculationData['tdee'] != null ||
-              totalCalories > 0)) {
+      if (calculationData['tdee'] != null ||
+              totalCalories > 0) {
         history.add({
           'dateId': dateId,
           'date': DateTime.parse(dateId),
