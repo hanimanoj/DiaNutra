@@ -3,6 +3,7 @@ import '../../models/calculation.dart';
 import '../../core/meal_distribution.dart';
 import '../../services/recommendation_service.dart';
 import '../../services/firestore_service.dart';
+import '../../services/food_database_service.dart';
 
 class MealRecommendationPage extends StatefulWidget {
   final TdeeCalculationResult? result;
@@ -21,8 +22,9 @@ class MealRecommendationPage extends StatefulWidget {
       _MealRecommendationPageState();
 }
 
-class _MealRecommendationPageState
-  extends State<MealRecommendationPage> {
+class _MealRecommendationPageState extends State<MealRecommendationPage> {
+  final FoodDatabaseService foodDatabaseService = FoodDatabaseService();
+  List<Map<String, dynamic>> foodDatabase = [];
 
   static const Color diaGreen = Color(0xFF176744);
   static const Color diaMint = Color(0xFFF3FFF0);
@@ -44,6 +46,7 @@ class _MealRecommendationPageState
 
     loadRecommendations();
     loadDailyTracking();
+    loadFoodDatabase();
   }
 
   final RecommendationService recommendationService = RecommendationService();
@@ -564,6 +567,96 @@ class _MealRecommendationPageState
     }
   }
 
+  //Manual Food Add
+  Future<void> changeManualServing({
+    required Map<String, dynamic> food,
+    required double change,
+  }) async {
+    final currentServing =
+        (food['servingSize'] as num).toDouble();
+
+    final newServing = currentServing + change;
+
+    if (newServing < 0) return;
+
+    if (currentServing <= 0) return;
+
+    final trackingId = food['id'].toString();
+
+    // Get original nutrient values per serving
+    final calories =
+        (food['calories'] as num).toDouble() / currentServing;
+    final carbs =
+        (food['carbs'] as num).toDouble() / currentServing;
+    final protein =
+        (food['protein'] as num).toDouble() / currentServing;
+    final fat =
+        (food['fat'] as num).toDouble() / currentServing;
+
+    try {
+      if (widget.recommendationSetId != null) {
+        await firestoreService.updateRecommendationFoodServing(
+          recommendationSetId: widget.recommendationSetId!,
+          trackingId: trackingId,
+          date: widget.selectedDate,
+          foodName: food['foodName'].toString(),
+          mealType: food['mealType'].toString(),
+          recommendationType: 'Manual',
+          servingSize: newServing,
+          caloriesPerServing: calories,
+          carbsPerServing: carbs,
+          proteinPerServing: protein,
+          fatPerServing: fat,
+        );
+      } else {
+        await firestoreService.updateFoodServing(
+          trackingId: trackingId,
+          foodName: food['foodName'].toString(),
+          mealType: food['mealType'].toString(),
+          recommendationType: 'Manual',
+          servingSize: newServing,
+          caloriesPerServing: calories,
+          carbsPerServing: carbs,
+          proteinPerServing: protein,
+          fatPerServing: fat,
+          date: widget.selectedDate,
+        );
+      }
+
+      if (!mounted) return;
+
+      await loadDailyTracking();
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to update serving: $e')),
+      );
+    }
+  }
+
+  Future<void> loadFoodDatabase() async {
+    try {
+      final foods = await foodDatabaseService.loadFoods(
+        diabetesType: 'No Diabetes',
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        foodDatabase = foods;
+      });
+    } catch (e) {
+      debugPrint('Food Database Error: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        foodDatabase = [];
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -576,18 +669,7 @@ class _MealRecommendationPageState
           icon: const Icon(Icons.arrow_back, color: diaGreen),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Image.asset(
-          'assets/images/dianutra_logo.png',
-          height: 48,
-          errorBuilder: (_, __, ___) => const Text(
-            'DIANUTRA',
-            style: TextStyle(
-              color: diaGreen,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        centerTitle: false,
+        title: const SizedBox.shrink(),
       ),
 
       body: SafeArea(
@@ -700,6 +782,8 @@ class _MealRecommendationPageState
               const SizedBox(height: 12),
 
               _buildFoodRecommendations(),
+              const SizedBox(height: 20),
+              _buildManualFoods(),
             ],
           ),
         ),
@@ -967,6 +1051,169 @@ class _MealRecommendationPageState
           ),
         );
       }).toList(),
+    );
+  }
+  
+  Widget _buildManualFoods() {
+    final mealType = categories[selectedCategory];
+
+    final manualFoods = dailyFoods.where((food) {
+      return food['recommendationType'] == 'Manual' &&
+          food['mealType'] == mealType;
+    }).toList();
+
+    if (manualFoods.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Manually Added Foods',
+          style: TextStyle(
+            color: diaGreen,
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        ...manualFoods.map((food) {
+          final serving = (food['servingSize'] as num).toDouble();
+
+          final databaseFood = foodDatabase.firstWhere(
+            (item) =>
+                item['foodName'].toString().toLowerCase() ==
+                food['foodName'].toString().toLowerCase(),
+            orElse: () => {},
+          );
+
+          final gi = databaseFood['glycemicIndex'];
+          final giScale = databaseFood['glycemicScale'];
+
+          return Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 10,
+            ),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: diaGreen),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 65,
+                  height: 65,
+                  decoration: BoxDecoration(
+                    color: diaCard,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.restaurant,
+                    color: diaGreen,
+                    size: 32,
+                  ),
+                ),
+
+                const SizedBox(width: 12),
+
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        food['foodName']?.toString() ??
+                            'Unknown Food',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: diaGreen,
+                          fontSize: 13,
+                        ),
+                      ),
+
+                      const SizedBox(height: 6),
+
+                      Text(
+                        '${formatNutrition(food['calories'])} kcal',
+                      ),
+
+                      Text(
+                        'Carbs: ${formatNutrition(food['carbs'])}g',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+
+                      Text(
+                        'Protein: ${formatNutrition(food['protein'])}g',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+
+                      Text(
+                        'Fat: ${formatNutrition(food['fat'])}g',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+
+                      Text(
+                        'GI: ${gi ?? 'Not available'}',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          IconButton(
+                            onPressed: serving > 0
+                                ? () {
+                                    changeManualServing(
+                                      food: food,
+                                      change: -0.5,
+                                    );
+                                  }
+                                : null,
+                            icon: const Icon(
+                              Icons.remove_circle_outline,
+                            ),
+                            color: diaGreen,
+                          ),
+
+                          Text(
+                            serving.toStringAsFixed(1),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: diaGreen,
+                            ),
+                          ),
+
+                          IconButton(
+                            onPressed: () {
+                              changeManualServing(
+                                food: food,
+                                change: 0.5,
+                              );
+                            },
+                            icon: const Icon(
+                              Icons.add_circle_outline,
+                            ),
+                            color: diaGreen,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
     );
   }
 

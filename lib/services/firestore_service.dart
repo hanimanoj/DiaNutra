@@ -793,4 +793,85 @@ class FirestoreService {
       };
     }).toList();
   }
+
+  // Get calorie intake history for Progress Page
+  Future<List<Map<String, dynamic>>> getCalorieIntakeHistory() async {
+    final uid = currentUserId;
+
+    if (uid == null) {
+      throw Exception('User is not logged in.');
+    }
+
+    final dailySnapshot = await _db
+        .collection('users')
+        .doc(uid)
+        .collection('daily_tracking')
+        .get();
+
+    final List<Map<String, dynamic>> history = [];
+
+    for (final dailyDoc in dailySnapshot.docs) {
+      final dateId = dailyDoc.id;
+      final dailyData = dailyDoc.data();
+
+      final recommendationSets = await dailyDoc.reference
+          .collection('recommendation_sets')
+          .orderBy('createdAt', descending: true)
+          .get();
+
+      double totalCalories = 0;
+      String? recommendationSetId;
+
+      Map<String, dynamic>? calculationData;
+
+      if (recommendationSets.docs.isNotEmpty) {
+        // Use the latest recommendation set
+        final latestSet = recommendationSets.docs.first;
+        recommendationSetId = latestSet.id;
+        calculationData = latestSet.data();
+
+        final foodsSnapshot =
+            await latestSet.reference.collection('foods').get();
+
+        for (final food in foodsSnapshot.docs) {
+          totalCalories +=
+              (food.data()['calories'] as num? ?? 0).toDouble();
+        }
+      } else {
+        // Support legacy food tracking records
+        calculationData = dailyData;
+
+        final foodsSnapshot =
+            await dailyDoc.reference.collection('foods').get();
+
+        for (final food in foodsSnapshot.docs) {
+          totalCalories +=
+              (food.data()['calories'] as num? ?? 0).toDouble();
+        }
+      }
+
+      // Include records with either TDEE calculation or tracked food
+      if (calculationData != null &&
+          (calculationData['tdee'] != null ||
+              totalCalories > 0)) {
+        history.add({
+          'dateId': dateId,
+          'date': DateTime.parse(dateId),
+          'calories': totalCalories,
+          'recommendationSetId': recommendationSetId,
+          'bmr': calculationData['bmr'],
+          'tdee': calculationData['tdee'],
+          'bmi': calculationData['bmi'],
+          'carbs': calculationData['carbs'],
+          'protein': calculationData['protein'],
+          'fat': calculationData['fat'],
+        });
+      }
+    }
+
+    history.sort((a, b) =>
+        (b['date'] as DateTime).compareTo(a['date'] as DateTime));
+
+    return history;
+  }
 }

@@ -8,6 +8,8 @@ import '../tdee/userform.dart';
 import '../profile/profile_page.dart';
 import '../tdee/nutrient_details_page.dart';
 import '../meal/meal_recommendation_page.dart';
+import '../progress/progress_page.dart';
+import '../search/food_search_page.dart';
 
 const Color diaGreen = Color(0xFF176744);
 const Color diaMint = Color(0xFFF3FFF0);
@@ -29,6 +31,8 @@ class _HomePageState extends State<HomePage> {
   String? latestRecommendationSetId;
 
   List<Map<String, dynamic>> recommendationHistory = [];
+  List<Map<String, dynamic>> summaryHistory = [];
+  bool isSummaryLoading = true;
 
   final FirestoreService firestoreService = FirestoreService();
 
@@ -39,6 +43,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     loadRecommendationHistory();
+    loadLatestSummary();
   }
 
   Future<void> selectRecommendationSet(int index) async {
@@ -272,8 +277,86 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  Future<void> loadLatestSummary() async {
+    try {
+      final history =
+          await firestoreService.getCalorieIntakeHistory();
+
+      if (!mounted) return;
+
+      setState(() {
+        summaryHistory = history;
+        isSummaryLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isSummaryLoading = false;
+      });
+
+      debugPrint('Error loading latest summary: $e');
+    }
+  }
+
+  List<Map<String, dynamic>> get latestSummaryData {
+    final sorted = [...summaryHistory]
+      ..sort(
+        (a, b) => (a['date'] as DateTime)
+            .compareTo(b['date'] as DateTime),
+      );
+
+    return sorted.length > 5
+        ? sorted.sublist(sorted.length - 5)
+        : sorted;
+  }
+
+  double get latestSummaryAverage {
+    final data = latestSummaryData;
+
+    if (data.isEmpty) return 0;
+
+    final total = data.fold<double>(
+      0,
+      (sum, item) =>
+          sum + (item['calories'] as num? ?? 0).toDouble(),
+    );
+
+    return total / data.length;
+  }
+
+  String get latestSummaryMonth {
+    final data = latestSummaryData;
+
+    if (data.isEmpty) return '';
+
+    final date = data.last['date'] as DateTime;
+
+    const months = [
+      'January', 'February', 'March', 'April',
+      'May', 'June', 'July', 'August',
+      'September', 'October', 'November', 'December'
+    ];
+
+    return '${months[date.month - 1]} ${date.year}';
+  }
+
   Future<void> selectTab(int index) async {
     setState(() => selectedTab = index);
+
+    if (index == 1) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const ProgressPage(),
+        ),
+      );
+
+      if (!mounted) return;
+
+      setState(() => selectedTab = 0);
+      return;
+    }
 
     if (index == 2) {
       try {
@@ -324,6 +407,56 @@ class _HomePageState extends State<HomePage> {
 
       return;
     }
+   
+    if (index == 3) {
+      try {
+        final profile = await firestoreService.getUserProfile();
+        final diabetesType =
+            profile?['diabetesType']?.toString();
+
+        if (!mounted) return;
+
+        if (diabetesType == null || diabetesType.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Please complete your profile first.'),
+            ),
+          );
+          setState(() => selectedTab = 0);
+          return;
+        }
+      
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => FoodSearchPage(
+              diabetesType: diabetesType,
+              selectedDate: selectedDate,
+            ),
+          ),
+        );
+
+        if (!mounted) return;
+
+        await loadDailyTracking();
+        await loadLatestSummary();
+
+        setState(() => selectedTab = 0);
+      } catch (e) {
+        if (!mounted) return;
+
+        setState(() => selectedTab = 0);
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Unable to load food search: $e'),
+          ),
+        );
+      }
+
+      return;
+    }
+
 
     if (index == 4) {
       Navigator.push(
@@ -751,40 +884,86 @@ class _HomePageState extends State<HomePage> {
                       border: Border.all(color: diaGreen),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          flex: 5,
-                          child: SizedBox(
-                            height: 72,
-                            child: CustomPaint(
-                              painter: _SummaryChartPainter(),
+                    child: isSummaryLoading
+                        ? const SizedBox(
+                            height: 90,
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: diaGreen,
+                              ),
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          flex: 4,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'October 2026',
-                                style: TextStyle(fontSize: 10),
-                              ),
-                              SizedBox(height: 4),
-                              Text(
-                                'each week your calories\nincrease 30% daily',
-                                style: TextStyle(
-                                  color: diaBlue,
-                                  fontSize: 10,
+                          )
+                        : latestSummaryData.isEmpty
+                            ? const SizedBox(
+                                height: 125,
+                                child: Center(
+                                  child: Text(
+                                    'Start tracking your meals to see your progress.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: Colors.black54,
+                                      fontSize: 11,
+                                    ),
+                                  ),
                                 ),
+                              )
+                            : Row(
+                                children: [
+                                  Expanded(
+                                    flex: 5,
+                                    child: SizedBox(
+                                      height: 90,
+                                      child: CustomPaint(
+                                        painter: _SummaryChartPainter(
+                                          data: latestSummaryData,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    flex: 4,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          latestSummaryMonth,
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 5),
+                                        Text(
+                                          'Average daily intake',
+                                          style: TextStyle(
+                                            color: diaBlue,
+                                            fontSize: 10,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          '${latestSummaryAverage.toStringAsFixed(0)} kcal/day',
+                                          style: const TextStyle(
+                                            color: diaGreen,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        Text(
+                                          '${latestSummaryData.length} tracked days',
+                                          style: const TextStyle(
+                                            color: Colors.black54,
+                                            fontSize: 9,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
                 ],
               ),
@@ -871,35 +1050,166 @@ class _NutrientBar extends StatelessWidget {
   }
 }
 
+
 class _SummaryChartPainter extends CustomPainter {
+  final List<Map<String, dynamic>> data;
+
+  _SummaryChartPainter({required this.data});
+
   @override
   void paint(Canvas canvas, Size size) {
-    final barPaint = Paint()..color = const Color(0xFFB84B50);
+    if (data.isEmpty) return;
+
+    final values = data
+        .map((item) =>
+            (item['calories'] as num? ?? 0).toDouble())
+        .toList();
+
+    final maxValue = values.reduce(
+      (a, b) => a > b ? a : b,
+    );
+
+    final maxCalories =
+        maxValue <= 0 ? 100.0 : maxValue * 1.2;
+
+    const leftPadding = 35.0;
+    const rightPadding = 8.0;
+    const topPadding = 8.0;
+    const bottomPadding = 25.0;
+
+    final chartWidth =
+        size.width - leftPadding - rightPadding;
+
+    final chartHeight =
+        size.height - topPadding - bottomPadding;
+
+    final baseline = topPadding + chartHeight;
+
+    final gridPaint = Paint()
+      ..color = Colors.grey.shade300
+      ..strokeWidth = 0.7;
+
+    final barPaint = Paint()
+      ..color = const Color(0xFFB84B50);
+
     final linePaint = Paint()
       ..color = Colors.orange
-      ..strokeWidth = 1.2
+      ..strokeWidth = 1.8
       ..style = PaintingStyle.stroke;
 
-    final heights = [32.0, 56.0, 38.0, 18.0, 44.0];
+    final dotPaint = Paint()
+      ..color = Colors.orange
+      ..style = PaintingStyle.fill;
+
+    const textStyle = TextStyle(
+      color: Colors.black54,
+      fontSize: 8,
+    );
+
+    // Y-axis values and grid lines
+    for (int i = 0; i <= 2; i++) {
+      final y = topPadding + chartHeight * i / 2;
+
+      canvas.drawLine(
+        Offset(leftPadding, y),
+        Offset(size.width - rightPadding, y),
+        gridPaint,
+      );
+
+      final label =
+          (maxCalories * (2 - i) / 2).round().toString();
+
+      final painter = TextPainter(
+        text: TextSpan(
+          text: label,
+          style: textStyle,
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+
+      painter.paint(
+        canvas,
+        Offset(
+          leftPadding - painter.width - 5,
+          y - painter.height / 2,
+        ),
+      );
+    }
+
+    final slotWidth = chartWidth / data.length;
+    final barWidth = slotWidth * 0.4;
+
     final points = <Offset>[];
 
-    for (int i = 0; i < heights.length; i++) {
-      final x = 8.0 + i * (size.width - 24) / 4;
-      final y = size.height - heights[i];
-      canvas.drawRect(
-        Rect.fromLTWH(x, y, 14, heights[i]),
+    for (int i = 0; i < data.length; i++) {
+      final value = values[i];
+
+      final barHeight =
+          (value / maxCalories) * chartHeight;
+
+      final x = leftPadding +
+          slotWidth * i +
+          (slotWidth - barWidth) / 2;
+
+      final y = baseline - barHeight;
+
+      // Bar chart
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, y, barWidth, barHeight),
+          const Radius.circular(2),
+        ),
         barPaint,
       );
-      points.add(Offset(x + 7, y));
+
+      points.add(
+        Offset(x + barWidth / 2, y),
+      );
+
+      // X-axis date labels
+      final date = data[i]['date'] as DateTime;
+      final dateLabel =
+          '${date.day}/${date.month}';
+
+      final datePainter = TextPainter(
+        text: TextSpan(
+          text: dateLabel,
+          style: textStyle,
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+
+      datePainter.paint(
+        canvas,
+        Offset(
+          x + (barWidth - datePainter.width) / 2,
+          baseline + 5,
+        ),
+      );
     }
 
-    final path = Path()..moveTo(points.first.dx, points.first.dy);
-    for (int i = 1; i < points.length; i++) {
-      path.lineTo(points[i].dx, points[i].dy);
+    // Line chart connecting daily calorie intake
+    if (points.length > 1) {
+      final path = Path()
+        ..moveTo(points.first.dx, points.first.dy);
+
+      for (int i = 1; i < points.length; i++) {
+        path.lineTo(points[i].dx, points[i].dy);
+      }
+
+      canvas.drawPath(path, linePaint);
     }
-    canvas.drawPath(path, linePaint);
+
+    // Data points on the line
+    for (final point in points) {
+      canvas.drawCircle(point, 2.5, dotPaint);
+    }
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(
+    covariant _SummaryChartPainter oldDelegate,
+  ) {
+    return oldDelegate.data != data;
+  }
 }
