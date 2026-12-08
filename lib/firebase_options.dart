@@ -64,7 +64,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '157320679196',
     projectId: 'dianutra-36fe1',
     storageBucket: 'dianutra-36fe1.firebasestorage.app',
-    iosBundleId: 'com.example.nutrinova',
+    iosBundleId: 'com.example.dianutra',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
@@ -73,7 +73,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '157320679196',
     projectId: 'dianutra-36fe1',
     storageBucket: 'dianutra-36fe1.firebasestorage.app',
-    iosBundleId: 'com.example.nutrinova',
+    iosBundleId: 'com.example.dianutra',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
