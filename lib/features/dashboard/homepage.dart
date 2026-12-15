@@ -10,6 +10,7 @@ import '../tdee/nutrient_details_page.dart';
 import '../meal/meal_recommendation_page.dart';
 import '../progress/progress_page.dart';
 import '../search/food_search_page.dart';
+import '../../widgets/quarterhalf.dart';
 
 const Color diaGreen = Color(0xFF176744);
 const Color diaMint = Color(0xFFF3FFF0);
@@ -44,6 +45,14 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     loadRecommendationHistory();
     loadLatestSummary();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await Future.delayed(const Duration(milliseconds: 500));
+
+      if (!mounted) return;
+
+      await showQuarterHalf(context);
+    });
   }
 
   Future<void> selectRecommendationSet(int index) async {
@@ -258,23 +267,26 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> openCalculateTdee() async {
+    final dateToCalculate = dateOnly(selectedDate);
+
     await Navigator.push<dynamic>(
       context,
       MaterialPageRoute(
-        builder: (context) => const UserFormPage(),
+        builder: (context) => UserFormPage(
+          selectedDate: dateToCalculate,
+        ),
       ),
     );
 
     if (!mounted) return;
 
-    selectedDate = dateOnly(DateTime.now());
-    await loadRecommendationHistory();
-
-    if (!mounted) return;
-
+    // Keep the date selected by the user
     setState(() {
-      selectedDate = dateOnly(DateTime.now());
+      selectedDate = dateToCalculate;
     });
+
+    // Reload data for the selected date
+    await loadRecommendationHistory();
   }
 
   Future<void> loadLatestSummary() async {
@@ -641,17 +653,30 @@ class _HomePageState extends State<HomePage> {
                     ),
                     child: Column(
                       children: [
-                        const Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          "Daily Nutrition Details",
-                          style: TextStyle(
-                            color: diaGreen,
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              "Daily Nutrition Details",
+                              style: TextStyle(
+                                color: diaGreen,
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () {
+                                showQuarterHalf(context);
+                              },
+                              icon: const Icon(
+                                Icons.info_outline,
+                                color: diaGreen,
+                                size: 22,
+                              ),
+                              tooltip: 'Quarter-Quarter-Half Guide',
+                            ),
+                          ],
                         ),
-                      ),
 
                         const SizedBox(height: 12),
 
@@ -700,7 +725,7 @@ class _HomePageState extends State<HomePage> {
                                           Text(
                                             latestResult == null
                                                 ? '0'
-                                                : remainingCalories.toStringAsFixed(1),
+                                                : remainingCalories.round().toString(),
                                             style: const TextStyle(
                                               fontSize: 20,
                                               fontWeight: FontWeight.bold,
@@ -734,8 +759,8 @@ class _HomePageState extends State<HomePage> {
                                   Text(
                                     latestResult == null
                                         ? '0 / 0 kcal/day'
-                                        : '${dailyNutritionTotals['calories']!.toStringAsFixed(1)} / '
-                                          '${latestResult!.tdee.toStringAsFixed(1)} kcal/day',
+                                        : '${dailyNutritionTotals['calories']!.round().toString()} / '
+                                          '${latestResult!.tdee.round().toString()} kcal/day',
                                     style: const TextStyle(
                                       color: Color.fromARGB(255, 0, 0, 0),
                                       fontSize: 12,
@@ -828,7 +853,7 @@ class _HomePageState extends State<HomePage> {
                             onPressed: openCalculateTdee,
                             icon: const Icon(Icons.calculate_outlined),
                             label: const Text(
-                              'CALCULATE TDEE',
+                              'CALCULATE YOUR CALORIE NEEDS',
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,

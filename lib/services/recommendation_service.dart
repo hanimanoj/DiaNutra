@@ -24,7 +24,6 @@ class RecommendationService {
     }
   }
 
-  
   // Get food recommendations
   Future<List<dynamic>> getFoodRecommendations({
     required double calories,

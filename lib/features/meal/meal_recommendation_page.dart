@@ -40,6 +40,41 @@ class _MealRecommendationPageState extends State<MealRecommendationPage> {
     return number.toStringAsFixed(1);
   }
 
+  String? getFoodImagePath(String foodName) {
+    final food = foodDatabase.firstWhere(
+      (item) =>
+          item['foodName'].toString().toLowerCase() ==
+          foodName.toLowerCase(),
+      orElse: () => {},
+    );
+
+    return food['imagePath']?.toString();
+  }
+
+  String? getMealImagePath(String dishName) {
+  final name = dishName.toLowerCase();
+
+  if (name.contains('flax seeds')) {
+    return 'assets/images/OatPorridgeFlaxSeedsEggs.png';
+  } else if (name.contains('chapati') || name.contains('paneer')) {
+    return 'assets/images/WholeWheatChapati.png';
+  } else if (name.contains('chana') || name.contains('yogurt')) {
+    return 'assets/images/RoastedChana.png';
+  } else if (name.contains('tofu')) {
+    return 'assets/images/GrilledTofu.png';
+  } else if (name.contains('egg white')) {
+    return 'assets/images/BoiledEggWhites.png';
+  } else if (name.contains('brown rice') || name.contains('chicken curry')) {
+    return 'assets/images/BrownRice.png';
+  } else if (name.contains('peanuts') || name.contains('boiled egg')) {
+    return 'assets/images/RoastedPeanuts.png';
+  } else if (name.contains('grilled fish')) {
+    return 'assets/images/GrilledFish.png';
+  }
+
+  return null;
+}
+
   @override
   void initState() {
     super.initState();
@@ -836,6 +871,29 @@ class _MealRecommendationPageState extends State<MealRecommendationPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: getMealImagePath(meal['Dish'].toString()) != null
+                ? Image.asset(
+                    getMealImagePath(meal['Dish'].toString())!,
+                    width: double.infinity,
+                    height: 220,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const Icon(
+                        Icons.restaurant,
+                        color: diaGreen,
+                        size: 50,
+                      );
+                    },
+                  )
+                : const Icon(
+                    Icons.restaurant,
+                    color: diaGreen,
+                    size: 50,
+                  ),
+          ),
+          const SizedBox(height: 12),
           Text(
             meal['Dish']?.toString() ?? 'Recommended Meal',
             style: const TextStyle(
@@ -958,12 +1016,20 @@ class _MealRecommendationPageState extends State<MealRecommendationPage> {
                 height: 65,
                 decoration: BoxDecoration(
                   color: diaCard,
+                  border: Border.all(color: diaGreen),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
-                  Icons.restaurant,
-                  color: diaGreen,
-                  size: 32,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: getFoodImagePath(food['Food Name'].toString()) != null
+                      ? Image.asset(
+                          getFoodImagePath(food['Food Name'].toString())!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return const Icon(Icons.restaurant, color: diaGreen);
+                          },
+                        )
+                      : const Icon(Icons.restaurant, color: diaGreen),
                 ),
               ),
               const SizedBox(width: 12),

@@ -104,22 +104,22 @@ class FirestoreService {
       'calculatedAt': FieldValue.serverTimestamp(),
     });
   }
-
   
-  // Save TDEE calculation for today's record
+  // Save TDEE calculation for the selected date
   Future<void> saveDailyCalculation(
-    TdeeCalculationResult result,
-  ) async {
+    TdeeCalculationResult result, {
+    DateTime? date,
+  }) async {
     final uid = currentUserId;
 
     if (uid == null) {
       throw Exception('User is not logged in.');
     }
 
-    final now = DateTime.now();
+    final selectedDate = date ?? DateTime.now();
 
     final dateId =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+        '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
 
     await _db
         .collection('users')
@@ -135,9 +135,8 @@ class FirestoreService {
       'fat': result.fat,
       'calculatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
-  }
+  }  
 
-  
   // Get today's TDEE calculation
   Future<TdeeCalculationResult?> getTodayDailyCalculation({DateTime? date}) async {
     final uid = currentUserId;

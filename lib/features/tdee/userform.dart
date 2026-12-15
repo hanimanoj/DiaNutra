@@ -10,7 +10,12 @@ const Color diaCard = Color(0xFFC9DFCD);
 const Color diaButton = Color(0xFF70B99A);
 
 class UserFormPage extends StatefulWidget {
-  const UserFormPage({super.key});
+  final DateTime selectedDate;
+
+  const UserFormPage({
+    super.key,
+    required this.selectedDate,
+  });
 
   @override
   State<UserFormPage> createState() =>
@@ -280,7 +285,11 @@ class _UserFormPageState extends State<UserFormPage> {
   Future<void> calculateTdee() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final calculationDate = DateTime.now();
+    final calculationDate = DateTime(
+      widget.selectedDate.year,
+      widget.selectedDate.month,
+      widget.selectedDate.day,
+    );
     final firestoreService = FirestoreService();
 
     try {
@@ -297,21 +306,20 @@ class _UserFormPageState extends State<UserFormPage> {
         final confirm = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: const Text('Recalculate TDEE?'),
-            content: const Text(
-              'You already have a TDEE calculation for today. '
-              'Continuing will replace your current TDEE and delete '
-              "today's food tracking records. Do you want to continue?",
+            title: const Text('Recalculate Calorie Needs?'),
+            content: Text(
+              'Continuing will replace the existing calculation '
+              'and delete food tracking records for '
+              '${calculationDate.day}/${calculationDate.month}/${calculationDate.year}. '
+              'Do you want to continue?',
             ),
             actions: [
               TextButton(
-                onPressed: () =>
-                    Navigator.pop(dialogContext, false),
+                onPressed: () => Navigator.pop(dialogContext, false),
                 child: const Text('Cancel'),
               ),
               ElevatedButton(
-                onPressed: () =>
-                    Navigator.pop(dialogContext, true),
+                onPressed: () => Navigator.pop(dialogContext, true),
                 child: const Text('Continue'),
               ),
             ],
@@ -352,8 +360,11 @@ class _UserFormPageState extends State<UserFormPage> {
 
       if (!mounted) return;
 
-      // Step 6: Save today's active TDEE
-      await firestoreService.saveDailyCalculation(result);
+      // Step 6: Save selected date's active TDEE
+      await firestoreService.saveDailyCalculation(
+        result,
+        date: calculationDate,
+      );
 
       // Step 7: Create a new recommendation set
       final recommendationSetId =

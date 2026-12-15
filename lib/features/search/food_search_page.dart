@@ -123,13 +123,52 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              foodName,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF176744),
-              ),
+            Row(
+              children: [
+                Container(
+                  width: 65,
+                  height: 65,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFC9DFCD),
+                    border: Border.all(
+                      color: const Color(0xFF176744),
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(9),
+                    child: food['imagePath'] != null &&
+                            food['imagePath'].toString().isNotEmpty
+                        ? Image.asset(
+                            food['imagePath'].toString(),
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return const Icon(
+                                Icons.restaurant,
+                                color: Color(0xFF176744),
+                                size: 32,
+                              );
+                            },
+                          )
+                        : const Icon(
+                            Icons.restaurant,
+                            color: Color(0xFF176744),
+                            size: 32,
+                          ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    foodName,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF176744),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
 
@@ -287,9 +326,58 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
   }
 
   Future<void> _showAddFoodDialog(Map<String, dynamic> food) async {
+    DateTime targetDate = widget.selectedDate;
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    final selectedDate = DateTime(
+      widget.selectedDate.year,
+      widget.selectedDate.month,
+      widget.selectedDate.day,
+    );
+
+    if (selectedDate.isBefore(today)) {
+      final choice = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Confirm Date'),
+              IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close),
+                tooltip: 'Cancel',
+              ),
+            ],
+          ),
+          content: const Text(
+            'You are adding food to a previous date. '
+            'Do you want to continue?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Selected Date'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Add to Today'),
+            ),
+          ],
+        ),
+      );
+
+      if (choice == null) return;
+
+      if (choice == true) {
+        targetDate = today;
+      }
+    }
+    
     final dailyCalculation =
-        await _firestoreService.getTodayDailyCalculation(
-      date: widget.selectedDate,
+      await _firestoreService.getTodayDailyCalculation(date: targetDate,
     );
 
     if (!mounted) return;
@@ -448,6 +536,7 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
       food: food,
       mealType: result['mealType'],
       servingSize: result['servingSize'],
+      date: targetDate,
     );
   }
 
@@ -471,12 +560,13 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
     required Map<String, dynamic> food,
     required String mealType,
     required double servingSize,
+    required DateTime date,
   }) async {
     if (_isAddingFood) return;
 
     final dailyCalculation =
         await _firestoreService.getTodayDailyCalculation(
-      date: widget.selectedDate,
+      date: date,
     );
 
     if (dailyCalculation == null) {
@@ -490,7 +580,7 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
     try {
       final recommendationSetId =
           await _firestoreService.getLatestRecommendationSetId(
-        date: widget.selectedDate,
+        date: date,
       );
 
       final foodName = food['foodName'].toString();
@@ -516,7 +606,7 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
           carbsPerServing: carbs,
           proteinPerServing: protein,
           fatPerServing: fat,
-          date: widget.selectedDate,
+          date: date,
         );
       } else {
         await _firestoreService.updateFoodServing(
@@ -529,7 +619,7 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
           carbsPerServing: carbs,
           proteinPerServing: protein,
           fatPerServing: fat,
-          date: widget.selectedDate,
+          date: date,
         );
       }
 

@@ -155,7 +155,7 @@ class TdeeResultPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'TDEE Result',
+                  'Daily Calorie Needs',
                   style: TextStyle(
                     color: resultGreen,
                     fontSize: 16,
@@ -177,7 +177,7 @@ class TdeeResultPage extends StatelessWidget {
                   child: Column(
                     children: [
                       const Text(
-                        'Your TDEE',
+                        'Your Calorie Needs',
                         style: TextStyle(
                           color: resultGreen,
                           fontSize: 16,

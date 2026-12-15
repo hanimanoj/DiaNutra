@@ -9,7 +9,9 @@
     "glycemicIndex": 39.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/apple.png"
+
   },
   {
     "foodName": "Banana",
@@ -21,7 +23,8 @@
     "glycemicIndex": 51.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/banana.png"
   },
   {
     "foodName": "Orange",
@@ -33,7 +36,8 @@
     "glycemicIndex": 42.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/orange.png"
   },
   {
     "foodName": "Strawberries",
@@ -69,7 +73,8 @@
     "glycemicIndex": 76.0,
     "glycemicScale": "High",
     "suitableScore": 0,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/watermelon.png"
   },
   {
     "foodName": "Pineapple",
@@ -81,7 +86,8 @@
     "glycemicIndex": 66.0,
     "glycemicScale": "Medium",
     "suitableScore": 1,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/pineapple.png"
   },
   {
     "foodName": "Mango",
@@ -93,7 +99,8 @@
     "glycemicIndex": 51.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/mango.png"
   },
   {
     "foodName": "Grapes",
@@ -165,7 +172,8 @@
     "glycemicIndex": 15.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/Spinach.png"
   },
   {
     "foodName": "Lettuce",
@@ -177,7 +185,8 @@
     "glycemicIndex": 15.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/Lettuce.png"
   },
   {
     "foodName": "Cucumber",
@@ -189,7 +198,8 @@
     "glycemicIndex": 15.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/Cucumber.png"
   },
   {
     "foodName": "Zucchini",
@@ -213,7 +223,8 @@
     "glycemicIndex": 15.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/BellPaper.png"
   },
   {
     "foodName": "Cauliflower",
@@ -225,7 +236,8 @@
     "glycemicIndex": 15.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/Cauliflower.png"
   },
   {
     "foodName": "Celery",
@@ -237,7 +249,8 @@
     "glycemicIndex": 15.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/Celery.png"
   },
   {
     "foodName": "Eggplant",
@@ -249,7 +262,8 @@
     "glycemicIndex": 15.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/Eggplant.png"
   },
   {
     "foodName": "Sweet Potato",
@@ -273,7 +287,8 @@
     "glycemicIndex": 68.0,
     "glycemicScale": "Medium",
     "suitableScore": 1,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/Brown.png"
   },
   {
     "foodName": "Quinoa",
@@ -297,7 +312,8 @@
     "glycemicIndex": 55.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/Oats.png"
   },
   {
     "foodName": "Whole Wheat Bread",
@@ -309,7 +325,8 @@
     "glycemicIndex": 69.0,
     "glycemicScale": "Medium",
     "suitableScore": 1,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/WheatBread.png"
   },
   {
     "foodName": "Salmon",
@@ -405,7 +422,8 @@
     "glycemicIndex": 14.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/Peanuts.png"
   },
   {
     "foodName": "Greek Yogurt",
@@ -465,7 +483,8 @@
     "glycemicIndex": 30.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/BlackBeans.png"
   },
   {
     "foodName": "Brown Lentils",
@@ -501,7 +520,8 @@
     "glycemicIndex": 40.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/Berries.png"
   },
   {
     "foodName": "Green Beans",
@@ -597,7 +617,8 @@
     "glycemicIndex": 15.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/BellPepper.png"
   },
   {
     "foodName": "Cauliflower Rice",
@@ -1101,7 +1122,8 @@
     "glycemicIndex": 50.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/EggplantParmesan.png"
   },
   {
     "foodName": "Spinach Salad",
@@ -1353,7 +1375,8 @@
     "glycemicIndex": 35.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/MisoSoup.png"
   },
   {
     "foodName": "Green Tea",
@@ -1581,7 +1604,8 @@
     "glycemicIndex": 50.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/ChickenBiryani.png"
   },
   {
     "foodName": "Aloo Gobi",
@@ -2685,7 +2709,8 @@
     "glycemicIndex": 4.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/Laban.png"
   },
   {
     "foodName": "Muhallabia",
@@ -2925,7 +2950,8 @@
     "glycemicIndex": 20.0,
     "glycemicScale": "Low",
     "suitableScore": 2,
-    "malaysianAvailability": "Yes"
+    "malaysianAvailability": "Yes",
+    "imagePath": "assets/images/ChickenShawarma.png"
   },
   {
     "foodName": "Harira Soup",
