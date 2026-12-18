@@ -861,36 +861,15 @@ class _VerifyEmailPageState extends State<VerifyEmailPage> {
       'Please sign in again to request a new verification email.',
     );
   }
-
-  Future<void> checkVerification() async {
-    setState(() => loading = true);
-
-    try {
-      await FirebaseAuth.instance.currentUser?.reload();
-
-      final user = FirebaseAuth.instance.currentUser;
-
-      if (user != null && user.emailVerified) {
-        if (!mounted) return;
-
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(
-            builder: (_) => const LoginPage(),
-          ),
-          (_) => false,
-        );
-      } else {
-        if (mounted) {
-          message(
-            context,
-            'Email belum disahkan. Sila semak inbox anda.',
-          );
-        }
-      }
-    } finally {
-      if (mounted) setState(() => loading = false);
-    }
+  
+  void checkVerification() {
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const AuthGate(),
+      ),
+      (route) => false,
+    );
   }
 
   @override

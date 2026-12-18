@@ -365,6 +365,133 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> showDeleteAccountDialog() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text(
+          'Delete Account',
+          style: TextStyle(
+            color: Colors.red,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: const Text(
+          'Are you sure you want to permanently delete your account? '
+          'All your profile information, nutrition records and '
+          'calculation history will be deleted. '
+          'This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('CANCEL'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('CONTINUE'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true && mounted) {
+      showDeletePasswordDialog();
+    }
+  }
+
+  Future<void> showDeletePasswordDialog() async {
+    final passwordController = TextEditingController();
+    bool hidePassword = true;
+
+    try {
+      await showDialog(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Confirm Your Password'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Enter your password to continue.',
+                  style: TextStyle(fontSize: 13),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: passwordController,
+                  obscureText: hidePassword,
+                  decoration: InputDecoration(
+                    hintText: 'Enter password',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        hidePassword
+                            ? Icons.visibility_off
+                            : Icons.visibility,
+                      ),
+                      onPressed: () {
+                        setDialogState(() {
+                          hidePassword = !hidePassword;
+                        });
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('CANCEL'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: passwordController.text.trim().isEmpty
+                    ? null
+                    : () {
+                        Navigator.pop(dialogContext);
+                        showDeleteNotIntegratedMessage();
+                      },
+                child: const Text('DELETE'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } finally {
+      passwordController.dispose();
+    }
+  }
+
+  void showDeleteNotIntegratedMessage() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Account'),
+        content: const Text(
+          'This delete function is not fully integrated as it requires '
+          'paid services. This demonstrates the Delete Account feature '
+          'planned for future publication of DiaNutra.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -543,16 +670,18 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                       title: const Text(
                         'Delete Account',
-                        style: TextStyle(color: Colors.red),
+                        style: TextStyle(
+                          color: Colors.red,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                       trailing: const Icon(
                         Icons.chevron_right,
                         color: Colors.red,
                       ),
-                      onTap: () async {
-                        await signOut();
-                      },
+                      onTap: showDeleteAccountDialog,
                     ),
+                    const Divider(height: 1),              
                   ],
                 ),
               ),
