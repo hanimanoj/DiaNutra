@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../services/firestore_service.dart';
 import '../../widgets/header.dart';
 import '../../widgets/footer.dart';
+import '../../main.dart';
 import '../../models/calculation.dart';
 import '../tdee/userform.dart';
 import '../profile/profile_page.dart';
@@ -11,6 +12,7 @@ import '../meal/meal_recommendation_page.dart';
 import '../progress/progress_page.dart';
 import '../search/food_search_page.dart';
 import '../../widgets/quarterhalf.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const Color diaGreen = Color(0xFF176744);
 const Color diaMint = Color(0xFFF3FFF0);
@@ -25,7 +27,7 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with RouteAware {
   DateTime selectedDate = DateTime.now();
   int selectedTab = 0;
   TdeeCalculationResult? latestResult;
@@ -41,18 +43,73 @@ class _HomePageState extends State<HomePage> {
   bool isTrackingLoading = false;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    final route = ModalRoute.of(context);
+
+    if (route is PageRoute) {
+      routeObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    if (routeObserver.lastPoppedRouteName != '/mfa-sign-in') {
+      return;
+    }
+
+    routeObserver.lastPoppedRouteName = null;
+
+    showQuarterHalfOnce();
+  }
+
+  @override
+  void dispose() {
+    routeObserver.unsubscribe(this);
+    super.dispose();
+  }
+
+  @override
   void initState() {
     super.initState();
+
     loadRecommendationHistory();
     loadLatestSummary();
 
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await Future.delayed(const Duration(milliseconds: 500));
-
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
-      await showQuarterHalf(context);
+      final route = ModalRoute.of(context);
+
+      // Show automatically only if HomePage is currently visible.
+      if (route?.isCurrent == true) {
+        showQuarterHalfOnce();
+      }
     });
+  }
+
+  Future<void> showQuarterHalfOnce() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null || !mounted) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final popupKey = 'quarter_half_seen_${user.uid}';
+
+    if (!mounted) return;
+
+    final hasSeenPopup = prefs.getBool(popupKey) ?? false;
+
+    if (hasSeenPopup) return;
+
+    // Show popup and wait until user closes it.
+    await showQuarterHalf(context);
+
+    // Mark as seen only after the dialog is closed.
+    if (!mounted) return;
+
+    await prefs.setBool(popupKey, true);
   }
 
   Future<void> selectRecommendationSet(int index) async {
@@ -468,7 +525,6 @@ class _HomePageState extends State<HomePage> {
 
       return;
     }
-
 
     if (index == 4) {
       Navigator.push(

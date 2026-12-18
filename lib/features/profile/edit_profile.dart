@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import '../../services/firestore_service.dart';
 
@@ -222,16 +221,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     child: Text('Type 2'),
                   ),
                   DropdownMenuItem(
-                    value: 'Prediabetes',
-                    child: Text('Prediabetes'),
-                  ),
-                  DropdownMenuItem(
                     value: 'Gestational Diabetes',
                     child: Text('Gestational Diabetes'),
                   ),
                   DropdownMenuItem(
-                    value: 'Not Diagnosed',
-                    child: Text('Not Diagnosed'),
+                    value: 'No Diabetes',
+                    child: Text('No Diabetes'),
                   ),
                 ],
                 onChanged: (value) {

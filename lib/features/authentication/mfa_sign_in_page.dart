@@ -20,6 +20,7 @@ class _MfaSignInPageState extends State<MfaSignInPage> {
   String? verificationId;
   PhoneMultiFactorInfo? phoneHint;
   bool loading = false;
+  bool _isVerifying = false;
   String status = 'Preparing phone verification...';
 
   @override
@@ -91,18 +92,26 @@ class _MfaSignInPageState extends State<MfaSignInPage> {
       if (mounted) setState(() => loading = false);
     }
   }
-
+  
   Future<void> verifyOtp() async {
-    debugPrint('MFA DEBUG: verifyOtp() called');
+    // Prevent verifyOtp from running more than once.
+    if (_isVerifying) {
+      debugPrint('MFA: Verification already in progress. Ignored.');
+      return;
+    }
 
     final id = verificationId;
     final code = otpController.text.trim();
 
     if (id == null || code.isEmpty) {
-      setState(() => status =
-          'Wait for the SMS and enter its OTP.');
+      setState(() {
+        status = 'Wait for the SMS and enter its OTP.';
+      });
       return;
     }
+
+    // Set immediately, before any asynchronous operation.
+    _isVerifying = true;
 
     setState(() {
       loading = true;
@@ -118,16 +127,12 @@ class _MfaSignInPageState extends State<MfaSignInPage> {
       final assertion =
           PhoneMultiFactorGenerator.getAssertion(credential);
 
-      print('MFA: Resolving sign-in...');
+      debugPrint('MFA: Resolving sign-in...');
 
       final result =
           await widget.resolver.resolveSignIn(assertion);
 
-      print('MFA: Sign-in resolved for ${result.user?.uid}');
-      print(
-        'MFA: Current user = '
-        '${FirebaseAuth.instance.currentUser?.uid}',
-      );
+      debugPrint('MFA: Sign-in resolved for ${result.user?.uid}');
 
       if (!mounted) return;
 
@@ -135,22 +140,35 @@ class _MfaSignInPageState extends State<MfaSignInPage> {
 
       if (!mounted) return;
 
+      debugPrint('MFA: Closing verification page ONCE');
+
       Navigator.of(context).pop();
+
     } on FirebaseAuthException catch (e) {
-      print('MFA Firebase error: ${e.code} - ${e.message}');
+      debugPrint('MFA Firebase error: ${e.code} - ${e.message}');
 
       if (mounted) {
-        setState(() => status = e.message ?? 'Invalid OTP.');
+        setState(() {
+          status = e.message ?? 'Invalid OTP.';
+        });
       }
     } catch (e, stackTrace) {
-      print('MFA unexpected error: $e');
-      print(stackTrace);
+      debugPrint('MFA unexpected error: $e');
+      debugPrint('$stackTrace');
 
       if (mounted) {
-        setState(() => status = 'Verification failed: $e');
+        setState(() {
+          status = 'Verification failed: $e';
+        });
       }
     } finally {
-      if (mounted) setState(() => loading = false);
+      _isVerifying = false;
+
+      if (mounted) {
+        setState(() {
+          loading = false;
+        });
+      }
     }
   }
 

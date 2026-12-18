@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -16,6 +15,18 @@ const Color mint = Color(0xFF79C2A0);
 const Color green = Color(0xFF2F7948);
 const Color darkGreen = Color(0xFF17623B);
 const Color paleGreen = Color(0xFFE8FBE5);
+
+class DiaNutraRouteObserver extends RouteObserver<ModalRoute<void>> {
+  String? lastPoppedRouteName;
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    lastPoppedRouteName = route.settings.name;
+    super.didPop(route, previousRoute);
+  }
+}
+
+final routeObserver = DiaNutraRouteObserver();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,6 +58,7 @@ class DiaNutraApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: green),
         useMaterial3: true,
       ),
+      navigatorObservers: [routeObserver],
       home: const SplashPage(),
     );
   }
@@ -559,9 +571,10 @@ class _LoginPageState extends State<LoginPage> {
 
       if (!mounted) return;
 
-      await Navigator.push(
+      await Navigator.push<void>(
         context,
-        MaterialPageRoute(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: '/mfa-sign-in'),
           builder: (_) => MfaSignInPage(resolver: e.resolver),
         ),
       );

@@ -293,7 +293,7 @@ class _UserFormPageState extends State<UserFormPage> {
     final firestoreService = FirestoreService();
 
     try {
-      // Step 1: Check whether today's TDEE already exists
+      // Step 1: Check whether today's Calorie already exists
       final existingCalculation =
           await firestoreService.getTodayDailyCalculation(
         date: calculationDate,
@@ -301,7 +301,7 @@ class _UserFormPageState extends State<UserFormPage> {
 
       if (!mounted) return;
 
-      // Step 2: Show confirmation if today's TDEE already exists
+      // Step 2: Show confirmation if today's Calorie already exists
       if (existingCalculation != null) {
         final confirm = await showDialog<bool>(
           context: context,
@@ -335,7 +335,7 @@ class _UserFormPageState extends State<UserFormPage> {
         );
       }
 
-      // Step 3: Calculate TDEE
+      // Step 3: Calculate Calorie
       final result = TdeeCalculator.calculate(
         age: int.parse(ageController.text),
         gender: gender!,
@@ -360,7 +360,7 @@ class _UserFormPageState extends State<UserFormPage> {
 
       if (!mounted) return;
 
-      // Step 6: Save selected date's active TDEE
+      // Step 6: Save selected date's active Calorie
       await firestoreService.saveDailyCalculation(
         result,
         date: calculationDate,
@@ -373,7 +373,7 @@ class _UserFormPageState extends State<UserFormPage> {
         date: calculationDate,
       );
 
-      // Step 8: Navigate to TDEE Result Page
+      // Step 8: Navigate to Calorie Result Page
       final response = await Navigator.push<dynamic>(
         context,
         MaterialPageRoute(
@@ -394,7 +394,7 @@ class _UserFormPageState extends State<UserFormPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Unable to calculate or save TDEE: $e'),
+          content: Text('Unable to calculate or save Calorie: $e'),
         ),
       );
     }
@@ -471,7 +471,7 @@ class _UserFormPageState extends State<UserFormPage> {
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
-                    'CALCULATE YOUR TDEE',
+                    'CALCULATE YOUR CALORIE',
                     style: TextStyle(
                       color: diaGreen,
                       fontSize: 16,
@@ -624,7 +624,7 @@ class _UserFormPageState extends State<UserFormPage> {
                             size: 22,
                           ),
                           label: const Text(
-                            'CALCULATE TDEE',
+                            'CALCULATE YOUR CALORIE NEEDS',
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
